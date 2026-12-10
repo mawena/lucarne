@@ -123,8 +123,8 @@ l'enregistrement), `ffmpeg` (compression). La file Gagarine est utilisée si ell
 3. Choisis la **Sortie** du son (la sortie du système par défaut), puis **Regarder**.
 
 Dans la fenêtre de l'image : `f` ou double-clic pour le plein écran, `s` pour capturer l'image, `r` pour démarrer ou
-arrêter l'enregistrement, `m` pour couper ou remettre le son, `9` et `0` (ou `/` et `*` du pavé numérique) pour baisser et monter le volume
-de 5 %, `q` pour fermer (le son s'arrête avec l'image). La sortie du son et son tampon se changent
+arrêter l'enregistrement, `m` pour couper ou remettre le son, `9` et `0` (ou `ç` et `à`, `/` et `*` du pavé numérique,
+la molette, les touches de volume du clavier) pour baisser et monter le volume de 5 %, `q` pour fermer (le son s'arrête avec l'image). La sortie du son et son tampon se changent
 pendant la lecture ; seul le son redémarre.
 
 ### Capturer une image
@@ -200,7 +200,7 @@ lucarne/mesure.py           test de vitesse d'un mode et choix du plus rapide
 lucarne/commandes.py        commandes mpv et pw-loopback
 lucarne/lecture.py          processus de lecture suivis par GLib
 lucarne/prise_mpv.py        prise de commande de mpv (--input-ipc-server) : capture, copie du flux, messages
-lucarne/input.conf          touches S, R, M, 9 et 0 dans la fenêtre de mpv
+lucarne/input.conf          touches de capture, d’enregistrement et de volume dans la fenêtre de mpv
 lucarne/volume.py           volume et coupure du son en direct (pactl sur le flux de pw-loopback)
 lucarne/enregistrement.py   enregistrement brut ou direct (mpv + son FLAC, relais vers ffmpeg), calage du son, bruts en attente, lancement de la compression
 lucarne/compression.py      lucarne --compresser : ffmpeg par la file Gagarine, MP4, notification
