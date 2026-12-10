@@ -3,10 +3,31 @@ import unittest
 from fractions import Fraction
 
 from lucarne.appareils import Carte
-from lucarne.commandes import commande_mpv, commande_son
+from lucarne import APP_ID
+from lucarne.commandes import commande_mpv, commande_son, options_fenetre
 from lucarne.modes import Mode
 
 CARTE = Carte("MACROSILICON 2109", "/dev/video0")
+
+
+WAYLAND = {"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}
+
+
+class BarreDeTitre(unittest.TestCase):
+    def test_fenetre_sous_wayland_passe_par_xwayland(self):
+        self.assertEqual(options_fenetre(False, WAYLAND), ["--gpu-context=x11egl", f"--x11-name={APP_ID}"])
+
+    def test_plein_ecran_reste_en_wayland(self):
+        self.assertEqual(options_fenetre(True, WAYLAND), [])
+
+    def test_sans_xwayland_ou_en_x11(self):
+        self.assertEqual(options_fenetre(False, {"WAYLAND_DISPLAY": "wayland-0"}), [])
+        self.assertEqual(options_fenetre(False, {"DISPLAY": ":0"}), [])
+
+    def test_dans_la_commande(self):
+        mode = Mode("mjpeg", 1280, 720, Fraction(60))
+        self.assertIn("--gpu-context=x11egl", commande_mpv(CARTE, mode, environ=WAYLAND))
+        self.assertNotIn("--gpu-context=x11egl", commande_mpv(CARTE, mode, plein_ecran=True, environ=WAYLAND))
 
 
 class CommandeMpv(unittest.TestCase):

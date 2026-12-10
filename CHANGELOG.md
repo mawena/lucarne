@@ -3,6 +3,13 @@
 Toutes les modifications notables de Lucarne sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
 
+## [0.6.0] - 2026-12-10
+
+### Ajouté
+- Barre de titre sur la fenêtre de l'image quand elle n'est pas en plein écran, comme les applications GTK d'Ubuntu
+  (titre, réduire, agrandir, fermer). Sous GNOME en Wayland, mpv passe pour cela par XWayland, qui reçoit la barre
+  de GNOME ; en plein écran au lancement, il reste en Wayland, le chemin le plus court vers l'écran.
+
 ## [0.5.0] - 2026-12-10
 
 ### Ajouté

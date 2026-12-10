@@ -130,6 +130,9 @@ l'enregistrement), `ffmpeg` (compression). La file Gagarine est utilisée si ell
    le mode **Automatique** prend alors la plus grande résolution sans retard notable.
 3. Choisis la **Sortie** du son (la sortie du système par défaut), puis **Regarder**.
 
+En fenêtre, l'image a la même barre de titre que les applications GTK d'Ubuntu (titre, réduire, agrandir,
+fermer) ; en plein écran, elle disparaît.
+
 Dans la fenêtre de l'image : `f` ou double-clic pour le plein écran, `s` pour capturer l'image, `r` pour démarrer ou
 arrêter l'enregistrement, `m` pour couper ou remettre le son, `9` et `0` (ou `ç` et `à`, `/` et `*` du pavé numérique,
 la molette, les touches de volume du clavier) pour baisser et monter le volume de 5 %, `q` pour fermer (le son s'arrête avec l'image). La sortie du son et son tampon se changent
