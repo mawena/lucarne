@@ -47,6 +47,10 @@ if __name__ == "__main__":
         _dependances_console()
         from lucarne.console import main as console
         sys.exit(console(sys.argv[2:]))
+    if sys.argv[1:2] == ["--ecran-dedie"]:
+        _dependances_console()
+        from lucarne.ecran_dedie import main as ecran_dedie
+        sys.exit(ecran_dedie(sys.argv[2:]))
     _dependances()
     from lucarne.application import main
     sys.exit(main())

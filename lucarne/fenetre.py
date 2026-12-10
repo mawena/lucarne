@@ -6,6 +6,9 @@ test de vitesse et mesure du retard réel avec la mire.
 from datetime import datetime
 import os
 import re
+import signal
+import subprocess
+import tempfile
 import threading
 import time
 
@@ -28,6 +31,8 @@ from .volume import PAS_VOLUME, VOLUME_MAX, VOLUME_MIN, borner, texte_volume
 
 DELAI_RAFRAICHIR_MS = 300
 DELAI_SAUVEGARDE_MS = 600      # réglages écrits une fois le curseur du volume relâché
+DELAI_SURVEILLANCE_DEDIE_MS = 500   # fréquence à laquelle on regarde si l'écran dédié tourne encore
+DELAI_ARRET_DEDIE_S = 2             # à la fermeture : attente après SIGTERM avant de tuer le sous-processus
 RETARD_BLUETOOTH = "Sortie Bluetooth : le son arrive environ 200 ms après l'image."
 # écran « carte de capture » probable
 ECRAN_CARTE = re.compile(r"2109|2130|MS21|MACROSILICON|ULTRASEMI|capture", re.IGNORECASE)
@@ -62,6 +67,26 @@ def _texte_latence(resultat):
     return f"≈ {resultat.latence_ms:.0f} ms · {reel}"
 
 
+class EcranDedie:
+    """Sous-processus qui tient un écran réservé auprès de GNOME (voir ecran_dedie)."""
+
+    def __init__(self, processus, ecran, erreurs):
+        self.processus = processus
+        self.ecran = ecran
+        self.erreurs = erreurs              # fichier temporaire : stderr du sous-processus
+        self.arret_demande = False
+        self.surveillance = 0
+
+    def dernieres_erreurs(self, nombre=3):
+        try:
+            self.erreurs.seek(0)
+            texte = self.erreurs.read().decode("utf-8", "replace")
+        except (OSError, ValueError):
+            return ""
+        lignes = [l.strip() for l in texte.splitlines() if l.strip()]
+        return " · ".join(lignes[-nombre:])
+
+
 class Fenetre(Adw.ApplicationWindow):
     def __init__(self, application):
         super().__init__(application=application, title="Lucarne", default_width=520, default_height=720)
@@ -75,6 +100,8 @@ class Fenetre(Adw.ApplicationWindow):
         self.enregistreur = None
         self._mode_lecture = None
         self.ecrans = []
+        self._dedie = None              # EcranDedie en cours (sous-processus « lucarne --ecran-dedie »)
+        self._dedie_attente = None      # écran choisi, lancé dès que mpv a rendu la carte
         self.lecture = Lecture(self._lecture_finie, self._son_perdu, self._touche)
         self.lecture.regler_volume(self.reglages.volume, self.reglages.son_coupe)
 
@@ -92,7 +119,11 @@ class Fenetre(Adw.ApplicationWindow):
     def _construire(self):
         vue = Adw.ToolbarView()
         entete = Adw.HeaderBar()
+        self.action_dedie = Gio.SimpleAction.new("ecran-dedie", None)
+        self.action_dedie.connect("activate", self._choisir_ecran_dedie)
+        self.add_action(self.action_dedie)
         menu = Gio.Menu()
+        menu.append("Sur un écran dédié…", "win.ecran-dedie")
         menu.append("À propos de Lucarne", "app.about")
         menu.append("Quitter", "app.quit")
         entete.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Menu"))
@@ -105,6 +136,7 @@ class Fenetre(Adw.ApplicationWindow):
             icon_name="camera-video-symbolic", title="Aucune carte de capture",
             description="Branche la carte HDMI-USB : elle apparaîtra ici toute seule."), "vide")
         self.pile.add_named(self._page_reglages(), "reglages")
+        self.pile.add_named(self._page_dedie(), "dedie")
         self.toasts = Adw.ToastOverlay(child=self.pile)
         vue.set_content(self.toasts)
 
@@ -113,10 +145,21 @@ class Fenetre(Adw.ApplicationWindow):
         self.bouton.add_css_class("suggested-action")
         self.bouton.set_size_request(220, -1)
         self.bouton.connect("clicked", self._regarder_ou_arreter)
-        bas = Gtk.Box(margin_top=12, margin_bottom=18, halign=Gtk.Align.CENTER)
-        bas.append(self.bouton)
-        vue.add_bottom_bar(bas)
+        self.barre_bas = Gtk.Box(margin_top=12, margin_bottom=18, halign=Gtk.Align.CENTER)
+        self.barre_bas.append(self.bouton)
+        vue.add_bottom_bar(self.barre_bas)
         self.set_content(vue)
+
+    def _page_dedie(self):
+        """Page montrée pendant que l'image passe sur un écran dédié : le clavier n'y va pas, on arrête ici."""
+        self.page_dedie = Adw.StatusPage(icon_name="video-display-symbolic", title="Image sur un écran dédié")
+        self.bouton_dedie = Gtk.Button(label="Arrêter", halign=Gtk.Align.CENTER)
+        for classe in ("pill", "destructive-action"):
+            self.bouton_dedie.add_css_class(classe)
+        self.bouton_dedie.set_size_request(220, -1)
+        self.bouton_dedie.connect("clicked", self._arreter_ecran_dedie)
+        self.page_dedie.set_child(self.bouton_dedie)
+        return self.page_dedie
 
     def _page_reglages(self):
         page = Adw.PreferencesPage()
@@ -427,7 +470,8 @@ class Fenetre(Adw.ApplicationWindow):
         self._maj = True
         self._remplir(self.ligne_carte, [c.nom for c in self.cartes], index)
         self._maj = False
-        self.pile.set_visible_child_name("reglages" if self.cartes else "vide")
+        if self._dedie is None:
+            self.pile.set_visible_child_name("reglages" if self.cartes else "vide")
         if precedente is None or self.carte() != precedente:
             self._carte_changee()
         self._mettre_a_jour_boutons()
@@ -608,6 +652,10 @@ class Fenetre(Adw.ApplicationWindow):
     def _lecture_finie(self, erreur):
         if self.enregistreur is not None:
             self.enregistreur.mpv_termine()
+        if self._dedie_attente is not None:         # mpv a rendu la carte : l'écran dédié peut l'ouvrir
+            ecran, self._dedie_attente = self._dedie_attente, None
+            self._lancer_ecran_dedie(ecran)
+            return
         if erreur:
             if "busy" in erreur.lower() or "occupé" in erreur.lower():
                 erreur = "la carte est déjà utilisée par un autre programme"
@@ -624,7 +672,9 @@ class Fenetre(Adw.ApplicationWindow):
         self.bouton.set_label("Arrêter" if en_cours else "Regarder")
         for classe, active in (("suggested-action", not en_cours), ("destructive-action", en_cours)):
             (self.bouton.add_css_class if active else self.bouton.remove_css_class)(classe)
-        self.bouton.set_sensitive(bool(self.cartes) and not test)
+        self.bouton.set_sensitive(bool(self.cartes) and not test and self._dedie_attente is None)
+        self.action_dedie.set_enabled(bool(self.cartes) and not test and self._dedie is None
+                                      and self._dedie_attente is None)
         for ligne in (self.ligne_carte, self.ligne_mode):
             ligne.set_sensitive(not en_cours and not test)
         self.ligne_plein.set_sensitive(not test)
@@ -831,6 +881,138 @@ class Fenetre(Adw.ApplicationWindow):
         self._mettre_a_jour_boutons()
         return GLib.SOURCE_REMOVE
 
+    # --- Écran dédié ------------------------------------------------------------------------------------------------
+
+    def _choisir_ecran_dedie(self, *_):
+        """Demande quel écran réserver auprès de GNOME pour y afficher la capture directement."""
+        from . import ecran_dedie
+        if self.carte() is None or self._dedie is not None:
+            return
+        try:
+            ecrans = ecran_dedie.lister_ecrans()
+        except ecran_dedie.ErreurEcran as e:
+            self.annoncer(f"Écrans introuvables : {e}")
+            return
+        if sum(1 for e in ecrans if e.actif) < 2:
+            dialogue = Adw.AlertDialog(
+                heading="Il faut au moins deux écrans",
+                body="Lucarne prend un écran pour elle seule et GNOME doit en garder un. Branche un autre écran "
+                     "(et laisse-le allumé dans les réglages d'affichage), puis réessaie.")
+            dialogue.add_response("ok", "Compris")
+            dialogue.present(self)
+            return
+        dialogue = Adw.AlertDialog(
+            heading="Sur quel écran ?",
+            body="L'écran choisi quitte le bureau et n'affiche plus que l'image de la carte. Le clavier n'y va pas : "
+                 "on arrête depuis cette fenêtre.")
+        dialogue.add_response("annuler", "Annuler")
+        dialogue.set_close_response("annuler")
+        dialogue.set_default_response("annuler")
+        for i, ecran in enumerate(ecrans):
+            reponse = f"ecran{i}"
+            dialogue.add_response(reponse, f"{ecran.nom} ({ecran.connecteur})")
+            if ecran.connecteur == self.reglages.ecran_dedie:
+                dialogue.set_response_appearance(reponse, Adw.ResponseAppearance.SUGGESTED)
+                dialogue.set_default_response(reponse)
+        dialogue.set_prefer_wide_layout(False)
+
+        def repondu(dialogue, resultat):
+            reponse = dialogue.choose_finish(resultat)
+            if reponse.startswith("ecran"):
+                self._demarrer_ecran_dedie(ecrans[int(reponse[5:])])
+        dialogue.choose(self, None, repondu)
+
+    def _demarrer_ecran_dedie(self, ecran):
+        """Libère la carte (mpv et son de la fenêtre), puis lance le sous-processus sur l'écran choisi."""
+        if self._dedie is not None or self._dedie_attente is not None or self.carte() is None:
+            return
+        self.reglages.ecran_dedie = ecran.connecteur
+        self._enregistrer()
+        if not self.lecture.en_cours:
+            self._lancer_ecran_dedie(ecran)
+            return
+        self._dedie_attente = ecran                 # lancé par _lecture_finie, une fois mpv vraiment sorti
+        self._mettre_a_jour_boutons()
+        if self.enregistreur and self.enregistreur.en_cours:
+            self.enregistreur.arreter(puis=self.lecture.arreter)
+        else:
+            self.lecture.arreter()
+
+    def _lancer_ecran_dedie(self, ecran):
+        from . import ecran_dedie
+        carte = self.carte()
+        if carte is None:
+            self._mettre_a_jour_boutons()
+            return
+        i = self.ligne_mode.get_selected()
+        mode = carte.modes[i - 1].cle if 1 <= i <= len(carte.modes) else None
+        erreurs = tempfile.TemporaryFile()
+        try:
+            processus = subprocess.Popen(ecran_dedie.commande(ecran.connecteur, carte=carte.nom, mode=mode),
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=erreurs)
+        except OSError as e:
+            erreurs.close()
+            self.annoncer(f"Écran dédié impossible : {e.strerror}")
+            self._mettre_a_jour_boutons()
+            return
+        self._dedie = EcranDedie(processus, ecran, erreurs)
+        self._dedie.surveillance = GLib.timeout_add(DELAI_SURVEILLANCE_DEDIE_MS, self._surveiller_ecran_dedie)
+        self.page_dedie.set_title(f"Image sur {ecran.nom}")
+        self.page_dedie.set_description(f"Écran {ecran.connecteur}, rendu à GNOME à l'arrêt. Le clavier ne va pas "
+                                        "à cet écran : arrête d'ici.")
+        self.bouton_dedie.set_sensitive(True)
+        self.pile.set_visible_child_name("dedie")
+        self.barre_bas.set_visible(False)
+        self._mettre_a_jour_boutons()
+
+    def _arreter_ecran_dedie(self, *_):
+        if self._dedie is None or self._dedie.arret_demande:
+            return
+        self._dedie.arret_demande = True
+        self.bouton_dedie.set_sensitive(False)
+        self.page_dedie.set_description("Arrêt en cours : l'écran revient à GNOME…")
+        try:
+            self._dedie.processus.send_signal(signal.SIGTERM)
+        except OSError:
+            pass
+
+    def _surveiller_ecran_dedie(self):
+        dedie = self._dedie
+        if dedie is None:
+            return GLib.SOURCE_REMOVE
+        code = dedie.processus.poll()
+        if code is None:
+            return GLib.SOURCE_CONTINUE
+        self._dedie = None
+        echec = code != 0 and not dedie.arret_demande
+        message = (dedie.dernieres_erreurs() or f"code {code}") if echec else ""
+        dedie.erreurs.close()
+        self.barre_bas.set_visible(True)
+        self.pile.set_visible_child_name("reglages" if self.cartes else "vide")
+        self._mettre_a_jour_boutons()
+        if echec:
+            self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(f"Écran dédié arrêté : {message}"),
+                                            timeout=10))
+        if self.cartes and not self.lecture.en_cours:
+            self._regarder_ou_arreter()             # retour à la lecture dans la fenêtre
+        return GLib.SOURCE_REMOVE
+
+    def _fermer_ecran_dedie(self):
+        """À la fermeture : SIGTERM, DELAI_ARRET_DEDIE_S pour rendre l'écran à GNOME, puis SIGKILL."""
+        dedie, self._dedie = self._dedie, None
+        if dedie is None:
+            return
+        GLib.source_remove(dedie.surveillance)
+        try:
+            dedie.processus.send_signal(signal.SIGTERM)
+            dedie.processus.wait(timeout=DELAI_ARRET_DEDIE_S)
+        except subprocess.TimeoutExpired:
+            dedie.processus.kill()
+            dedie.processus.wait()
+        except OSError:
+            pass
+        dedie.erreurs.close()
+
     # --- Fermeture --------------------------------------------------------------------------------------------------
 
     def _fermeture(self, *_):
@@ -841,6 +1023,8 @@ class Fenetre(Adw.ApplicationWindow):
             self._mesure.annuler()
         if self._test is not None:
             self._test[1].set()
+        self._dedie_attente = None
+        self._fermer_ecran_dedie()
         self.lecture.arreter()
         if self._sauvegarde_id:
             GLib.source_remove(self._sauvegarde_id)

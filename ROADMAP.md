@@ -14,7 +14,9 @@ possible, et envoie son son vers la sortie audio choisie (casque Bluetooth, haut
 - [x] 0.5.0 : carte MS2130 en USB 3, choix automatique du meilleur mode, image YUYV compressée en direct
 - [x] 0.6.0 : barre de titre sur la fenêtre de l'image hors plein écran
 - [x] 0.7.0 : retard minimal (rendu et présentation rapides, profil Performance, mode console DRM/VRR)
+- [x] 0.8.0 : écran dédié (bail DRM auprès de GNOME, image par KMS sur l'écran choisi)
 
 ## Plus tard
 
+- [ ] Essai de l'écran dédié avec la vraie MS2130 et mesure du retard (mire)
 - [ ] Refaire l'essai d'enregistrement YUYV 1080p60 avec la vraie MS2130 (charge du relais Python)

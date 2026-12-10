@@ -8,6 +8,16 @@ lucarne \- l'image d'une carte de capture avec le moins de retard possible, et s
 .B lucarne \-\-compresser
 .I description.json
 .br
+.B lucarne \-\-ecran\-dedie
+.RB [ \-\-ecran
+.IR connecteur ]
+.RB [ \-\-carte
+.IR nom ]
+.RB [ \-\-mode
+.IR clé ]
+.RB [ \-\-sans\-son ]
+.RB [ \-\-lister | \-\-retablir ]
+.br
 .B lucarne \-\-console
 .RB [ \-\-carte
 .IR nom ]
@@ -92,6 +102,27 @@ Lance même sous un bureau.
 .TP
 .BR \-h ", " \-\-aide
 Affiche l'aide du mode console.
+.RE
+.TP
+.B \-\-ecran\-dedie
+Écran dédié : sous GNOME avec au moins deux écrans, réserve un écran (il quitte le bureau, loué par le protocole
+Wayland wp_drm_lease_device_v1) et y affiche la carte directement par KMS (GStreamer kmssink), sans compositeur ;
+les autres écrans restent au bureau. Sans
+.BR \-\-ecran ,
+demande dans le terminal quel écran utiliser. Ctrl+C ou SIGTERM rend l'écran au bureau. Accepte
+.BR \-\-carte ", " \-\-mode " et " \-\-sans\-son
+comme le mode console, et :
+.RS
+.TP
+.BI \-\-ecran " connecteur"
+Écran à réserver, par exemple
+.BR HDMI\-1 .
+.TP
+.B \-\-lister
+Liste les écrans et leurs connecteurs.
+.TP
+.B \-\-retablir
+Remet les écrans comme avant si un arrêt brutal les a laissés réservés (fait aussi au lancement suivant).
 .RE
 .SH FICHIERS
 .TP
