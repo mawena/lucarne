@@ -3,6 +3,13 @@
 Toutes les modifications notables de Lucarne sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
 
+## [0.9.0] - 2026-12-10
+
+### Ajouté
+- Informations par-dessus l'image : mode de la carte, images par seconde reçues, rafraîchissement de l'écran,
+  images perdues, retard mesuré. Touche `I` dans l'image (fenêtre et `lucarne --console`) ou réglage
+  « Informations sur l'image » ; le choix est gardé (`infos`).
+
 ## [0.8.1] - 2026-12-10
 
 ### Corrigé

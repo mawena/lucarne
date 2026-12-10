@@ -8,6 +8,7 @@ import json
 import os
 
 from .commandes import TAMPON_SON_MS
+from .retard import ResultatRetard
 from .volume import VOLUME_DEFAUT
 
 
@@ -34,6 +35,7 @@ class Reglages:
     dossier_images: str = ""        # dossier des captures ; vide = <Images>/Lucarne
     dossier_videos: str = ""        # dossier des vidéos ; vide = <Vidéos>/Lucarne
     ecran_dedie: str = ""           # connecteur du dernier écran choisi pour l'image sur un écran dédié
+    infos: bool = False             # informations par-dessus l'image (images par seconde, retard) ; touche I
 
     @classmethod
     def charger(cls, chemin=None):
@@ -63,3 +65,11 @@ class Reglages:
 def identifiant_carte(carte):
     """Identifiant stable d'une carte : son nom (fabricant et produit USB), le même sur n'importe quel port."""
     return carte.nom
+
+
+def retard_mesure(reglages, carte, mode):
+    """Retard total mesuré (ms) pour cette carte dans ce mode, ou None s'il ne l'a pas été."""
+    resultat = ResultatRetard.depuis_dict(reglages.retards.get(identifiant_carte(carte)) or {})
+    if resultat is None or resultat.mode != mode.cle:
+        return None
+    return resultat.total_ms
