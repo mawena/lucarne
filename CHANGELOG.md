@@ -3,6 +3,14 @@
 Toutes les modifications notables de Lucarne sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
 
+## [0.8.0] - 2026-12-10
+
+### Ajouté
+- Écran dédié `lucarne --ecran-dedie` : un écran est réservé auprès de GNOME (bail DRM, `wp_drm_lease_device_v1`)
+  et l'image de la carte y passe directement par KMS (GStreamer `kmssink`), sans compositeur, pendant que le bureau
+  continue sur les autres écrans. Lucarne demande quel écran utiliser ; `--ecran`, `--lister`, `--retablir`.
+- Menu « Sur un écran dédié… » dans la fenêtre : choix de l'écran (le dernier est retenu), bouton Arrêter.
+
 ## [0.7.0] - 2026-12-10
 
 ### Ajouté
