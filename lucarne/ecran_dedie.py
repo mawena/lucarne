@@ -137,9 +137,18 @@ def config_sans(logiques, modes, connecteur):
     for l in nouveaux:
         l[0] -= mx
         l[1] -= my
-    if not any(l[4] for l in nouveaux):
-        nouveaux[0][4] = True
+    _un_principal(nouveaux)
     return [tuple(l) for l in nouveaux]
+
+
+def _un_principal(logiques):
+    """Garde exactement un écran principal (le premier marqué, sinon le premier) : mutter refuse zéro ou plusieurs."""
+    vu = False
+    for l in logiques:
+        l[4] = bool(l[4]) and not vu
+        vu = vu or l[4]
+    if logiques and not vu:
+        logiques[0][4] = True
 
 
 def resume_logiques(logiques):
@@ -148,8 +157,11 @@ def resume_logiques(logiques):
 
 
 def config_depuis_resume(resume, modes):
-    return [(x, y, ech, rot, pr, [(c, modes[c], {}) for c in conns if c in modes])
-            for (x, y, ech, rot, pr, conns) in resume]
+    config = [[x, y, ech, rot, pr, [(c, modes[c], {}) for c in conns if c in modes]]
+              for (x, y, ech, rot, pr, conns) in resume]
+    config = [l for l in config if l[5]]
+    _un_principal(config)
+    return [tuple(l) for l in config]
 
 
 def _appliquer(serie, config, proprietes=None):
@@ -546,9 +558,16 @@ def main(argv):
         if options["retablir"]:
             print("Écrans remis comme avant." if retablir() else "Rien à remettre.", file=sys.stderr)
             return 0
-        if retablir():
-            print("Écrans laissés réservés par un arrêt brutal : remis comme avant.", file=sys.stderr)
-            time.sleep(1)
+        try:
+            if retablir():
+                print("Écrans laissés réservés par un arrêt brutal : remis comme avant.", file=sys.stderr)
+                time.sleep(1)
+        except ErreurEcran as e:    # sauvegarde périmée ou refusée : on l'oublie et on continue
+            print(f"Ancienne disposition des écrans ignorée : {e}", file=sys.stderr)
+            try:
+                os.remove(chemin_sauvegarde())
+            except OSError:
+                pass
         ecrans = lister_ecrans()
         if options["lister"]:
             for e in ecrans:

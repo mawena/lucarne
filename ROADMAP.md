@@ -17,6 +17,7 @@ possible, et envoie son son vers la sortie audio choisie (casque Bluetooth, haut
 - [x] 0.8.0 : écran dédié (bail DRM auprès de GNOME, image par KMS sur l'écran choisi)
 - [x] 0.8.1 : écran dédié réparé (image visible, retour au bureau), essayé avec la MS2130 et la PS5
 - [x] 0.9.0 : informations sur l'image (images par seconde, perdues, retard mesuré), touche I et réglage
+- [x] 0.9.1 : écran dédié, une seule disposition principale remise (plus de repli sur mpv)
 
 ## Plus tard
 
