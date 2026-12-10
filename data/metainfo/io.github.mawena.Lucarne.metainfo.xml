@@ -31,6 +31,11 @@
     <category>Video</category>
   </categories>
   <releases>
+    <release version="0.4.1" date="2026-12-10">
+      <description>
+        <p>Pavé numérique, molette et touches de volume du clavier règlent bien le son de Lucarne.</p>
+      </description>
+    </release>
     <release version="0.4.0" date="2026-12-10">
       <description>
         <p>Volume et coupure du son en direct, mémorisés ; touches M, 9 et 0 dans l'image.</p>

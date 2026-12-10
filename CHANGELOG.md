@@ -3,6 +3,13 @@
 Toutes les modifications notables de Lucarne sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.1] - 2026-12-10
+
+### Corrigé
+- Les touches de volume que mpv traitait lui-même (`/` et `*` du pavé numérique, molette, touches de volume et de
+  coupure du clavier) ne changeaient que le volume de mpv, qui ne joue aucun son : le son de la carte continuait.
+  Elles règlent maintenant le volume de Lucarne, comme `ç` et `à` (touches 9 et 0 sans Maj en AZERTY).
+
 ## [0.4.0] - 2026-12-10
 
 ### Ajouté
@@ -74,6 +81,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [S
 - Réglages gardés dans `~/.config/lucarne/reglages.json`.
 - Paquet `.deb` (lanceur de bureau, icônes, metainfo).
 
+[0.4.1]: https://github.com/mawena/lucarne/releases/tag/v0.4.1
 [0.4.0]: https://github.com/mawena/lucarne/releases/tag/v0.4.0
 [0.3.1]: https://github.com/mawena/lucarne/releases/tag/v0.3.1
 [0.3.0]: https://github.com/mawena/lucarne/releases/tag/v0.3.0
