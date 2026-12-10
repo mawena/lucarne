@@ -103,3 +103,21 @@ class LatenceMinimale(unittest.TestCase):
             self.assertIn(option, argv)
         self.assertNotIn("--vulkan-swap-mode=mailbox", argv)
         self.assertNotIn("--gpu-context=x11egl", argv)
+
+
+class Informations(unittest.TestCase):
+    def test_options_infos(self):
+        from lucarne.commandes import INFOS, options_infos
+        argv = options_infos(True, 61.7, "MJPEG 1280×720, 60 i/s")
+        self.assertEqual(argv[0], f"--scripts-append={INFOS}")
+        self.assertIn("--script-opts-append=lucarne_infos-visible=yes", argv)
+        self.assertIn("--script-opts-append=lucarne_infos-retard=62", argv)
+        self.assertIn("--script-opts-append=lucarne_infos-mode=MJPEG 1280×720, 60 i/s", argv)
+        self.assertEqual(options_infos(), [f"--scripts-append={INFOS}",
+                                           "--script-opts-append=lucarne_infos-visible=no"])
+        self.assertTrue(os.path.isfile(INFOS))
+
+    def test_commande_mpv_avec_infos(self):
+        argv = commande_mpv(CARTE, Mode("mjpeg", 1280, 720, Fraction(60)), infos=True, retard_ms=50)
+        self.assertIn("--script-opts-append=lucarne_infos-visible=yes", argv)
+        self.assertIn("--script-opts-append=lucarne_infos-retard=50", argv)

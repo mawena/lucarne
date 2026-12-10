@@ -18,6 +18,7 @@ def texte_ips(ips):
 
 
 TOUCHES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "input.conf")
+INFOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "infos.lua")
 
 
 def options_fenetre(plein_ecran, environ=None, barre_titre=True):
@@ -58,12 +59,25 @@ OPTIONS_CONSOLE = [
 ]
 
 
-def commande_mpv(carte, mode, plein_ecran=False, prise=None, environ=None, barre_titre=True, console=False):
+def options_infos(visible=False, retard_ms=None, libelle=""):
+    """Script des informations à l'écran (touche I) : affichées dès le lancement si visible."""
+    valeurs = [f"lucarne_infos-visible={'yes' if visible else 'no'}"]
+    if retard_ms is not None:
+        valeurs.append(f"lucarne_infos-retard={retard_ms:.0f}")
+    if libelle:
+        valeurs.append(f"lucarne_infos-mode={libelle}")     # -append : une seule valeur, virgules comprises
+    return [f"--scripts-append={INFOS}"] + [f"--script-opts-append={v}" for v in valeurs]
+
+
+def commande_mpv(carte, mode, plein_ecran=False, prise=None, environ=None, barre_titre=True, console=False,
+                 infos=False, retard_ms=None):
     """mpv réglé pour le moins de retard possible sur une source vidéo en direct.
 
     prise : chemin de la prise de commande (capture, enregistrement, touches S et R de Lucarne).
     barre_titre : en fenêtre sous Wayland, passer par XWayland pour avoir la barre de titre de GNOME.
     console : afficher directement sur l'écran, sans bureau (toujours en plein écran).
+    infos : informations par-dessus l'image dès le lancement (la touche I les affiche ou les cache) ;
+    retard_ms : retard mesuré pour ce mode, affiché avec elles.
     """
     options_v4l2 = ",".join((
         f"video_size={mode.largeur}x{mode.hauteur}",
@@ -89,6 +103,7 @@ def commande_mpv(carte, mode, plein_ecran=False, prise=None, environ=None, barre
         "--screenshot-png-compression=3",   # rapide à écrire, à peine plus gros qu'en compression maximale
     ]
     commande += OPTIONS_RENDU
+    commande += options_infos(infos, retard_ms, mode.libelle)
     if prise:
         commande += [f"--input-ipc-server={prise}", f"--input-conf={TOUCHES}"]
     if console:

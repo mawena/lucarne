@@ -11,7 +11,7 @@ import sys
 
 from . import appareils
 from .commandes import commande_mpv, commande_son
-from .config import Reglages, identifiant_carte
+from .config import Reglages, identifiant_carte, retard_mesure
 from .modes import mode_automatique, mode_depuis_cle, resultats_gardes
 
 AIDE = """\
@@ -28,6 +28,7 @@ Options :
   --forcer      lancer même sous un bureau (WAYLAND_DISPLAY ou DISPLAY défini)
   -h, --aide    affiche cette aide
 
+Dans l'image : I affiche ou cache les informations (images par seconde, retard mesuré).
 Pour quitter : q dans l'image, ou Ctrl+C.
 """
 
@@ -171,7 +172,8 @@ def main(argv):
         if reglages.performance:
             _tenir_performance()
         try:
-            mpv = subprocess.Popen(commande_mpv(carte, mode, plein_ecran=True, console=True))
+            mpv = subprocess.Popen(commande_mpv(carte, mode, plein_ecran=True, console=True, infos=reglages.infos,
+                                                retard_ms=retard_mesure(reglages, carte, mode)))
         except OSError as e:
             return _erreur(f"impossible de lancer mpv ({e}).")
         return mpv.wait()
