@@ -5,7 +5,8 @@ import unittest
 from gi.repository import GLib
 
 from lucarne.config import Reglages
-from lucarne.enregistrement import Brut, Relais, commande_direct, commandes_compression, dossier_videos, dossier_images
+from lucarne.enregistrement import (RESERVE_MAX, RESERVE_PLAFOND, Brut, Relais, commande_direct, commandes_compression,
+                                    dossier_images, dossier_videos, reserve_max)
 
 
 class CommandeDirect(unittest.TestCase):
@@ -22,6 +23,17 @@ class CommandeDirect(unittest.TestCase):
         self.assertIn("libx264", argv)
         self.assertIn("ultrafast", argv)
         self.assertNotIn("-vaapi_device", argv)
+
+    def test_yuyv_converti_par_la_puce(self):
+        argv = commande_direct("/v/x.mkv", "/dev/dri/renderD128", "yuyv422")
+        self.assertEqual(argv[argv.index("-vf") + 1], "format=yuyv422,hwupload,scale_vaapi=format=nv12")
+        mjpeg = commande_direct("/v/x.mkv", "/dev/dri/renderD128")
+        self.assertEqual(mjpeg[mjpeg.index("-vf") + 1], "format=nv12,hwupload")
+
+    def test_reserve_selon_le_debit(self):
+        self.assertEqual(reserve_max(20e6), RESERVE_MAX)            # MJPEG 1080p60
+        self.assertEqual(reserve_max(200e6), int(800e6))            # 4 s
+        self.assertEqual(reserve_max(250e6 * 2), RESERVE_PLAFOND)   # plafond
 
 
 class CompressionDejaFaite(unittest.TestCase):
