@@ -16,7 +16,7 @@ envoie son son vers la sortie audio choisie (casque Bluetooth, haut-parleurs, do
 - [x] Rangée « Volume » (curseur 0 à 150 %, bouton couper) dans la section Son
 - [x] Touches M, 9 et 0 dans la fenêtre de l'image, volume affiché sur l'image
 - [x] Tests unitaires, rendu de la fenêtre sous Xvfb, README, CHANGELOG, page de manuel
-- [ ] Release 0.4.0 : tag, release GitHub, dépôt APT
+- [x] Release 0.4.0 : tag, release GitHub, dépôt APT
 - [ ] Installation sur lp-work
 
 ## Plus tard
