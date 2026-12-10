@@ -54,6 +54,8 @@ SIGNATURE_CONFIG = "(uua(iiduba(ssa{sv}))a{sv})"
 METHODE_TEMPORAIRE = 1
 ATTENTE_BAIL_S = 5
 ATTENTE_ARRET_S = 2
+ATTENTE_RETOUR_S = 5
+AMORCE_S = 1
 
 # Nom du format de Lucarne -> caps GStreamer de v4l2src
 CAPS_FORMATS = {"yuyv422": "video/x-raw,format=YUY2", "nv12": "video/x-raw,format=NV12", "mjpeg": "image/jpeg"}
@@ -177,6 +179,23 @@ def reserver(connecteur):
     return resume
 
 
+def _manquants(resume, ecrans):
+    """Connecteurs du résumé que GNOME ne propose pas encore (absents ou toujours « à louer »)."""
+    prets = {spec[0] for (spec, _modes, props) in ecrans if not props.get("is-for-lease")}
+    return {c for (*_r, conns) in resume for c in conns} - prets
+
+
+def attendre_retour(resume, delai=ATTENTE_RETOUR_S, pause=0.2):
+    """Juste après la fin du bail, GNOME n'a pas encore repris l'écran : sans cette attente, il serait
+    omis de la configuration remise et resterait noir, hors du bureau. Renvoie (série, écrans)."""
+    fin = time.monotonic() + delai
+    while True:
+        serie, ecrans, _l, _p = etat()
+        if not _manquants(resume, ecrans) or time.monotonic() >= fin:
+            return serie, ecrans
+        time.sleep(pause)
+
+
 def retablir(resume=None):
     """Remet la configuration d'origine (celle passée, sinon celle sauvegardée). Vrai si quelque chose a été remis."""
     chemin = chemin_sauvegarde()
@@ -186,7 +205,7 @@ def retablir(resume=None):
                 resume = json.load(f)
         except (OSError, ValueError):
             return False
-    serie, ecrans, _l, _p = etat()
+    serie, ecrans = attendre_retour(resume)
     _appliquer(serie, config_depuis_resume(resume, _modes_courants(ecrans)))
     try:
         os.remove(chemin)
@@ -391,7 +410,10 @@ def description_pipeline(chemin, mode, connecteur_id):
         source += f" ! {caps}"
         if mode.compresse:
             source += " ! jpegdec"
+    # Le plan principal loué n'accepte pas le YUY2 ni l'I420 (kmssink ne pose aucune image : écran noir) :
+    # conversion en BGRx, réparties sur tous les cœurs.
     return (f"{source} ! queue max-size-buffers=1 leaky=downstream ! "
+            f"videoconvert n-threads=0 ! video/x-raw,format=BGRx ! "
             f"kmssink name=sortie connector-id={connecteur_id} can-scale=true skip-vsync=true sync=false")
 
 
@@ -463,6 +485,24 @@ def _sigterm(_signum, _frame):
     raise KeyboardInterrupt
 
 
+def description_amorce(connecteur_id):
+    """Image noire brève posée avant la capture (voir amorcer)."""
+    return ("videotestsrc pattern=black ! video/x-raw,format=BGRx,width=1920,height=1080,framerate=30/1 ! "
+            f"kmssink name=sortie connector-id={connecteur_id} can-scale=true skip-vsync=true sync=false")
+
+
+def amorcer(Gst, bail, duree=AMORCE_S):
+    """Le premier kmssink ouvert sur un écran fraîchement loué règle le mode mais ne pose jamais
+    d'image (écran noir, sans erreur) ; le suivant marche. On en ouvre donc un brièvement d'abord."""
+    amorce = Gst.parse_launch(description_amorce(bail.connecteur_id))
+    amorce.get_by_name("sortie").set_property("fd", bail.fd)
+    amorce.set_state(Gst.State.PLAYING)
+    try:
+        time.sleep(duree)
+    finally:
+        amorce.set_state(Gst.State.NULL)
+
+
 def afficher(bail, carte, mode, avec_performance):
     """Lit la carte vers l'écran loué jusqu'à Ctrl+C, SIGTERM, erreur ou reprise de l'écran par GNOME."""
     import gi
@@ -471,6 +511,7 @@ def afficher(bail, carte, mode, avec_performance):
     Gst.init(None)
     if Gst.ElementFactory.find("kmssink") is None:
         raise ErreurEcran("kmssink manque : sudo apt install gstreamer1.0-plugins-bad")
+    amorcer(Gst, bail)
     pipeline = Gst.parse_launch(description_pipeline(carte.chemin, mode, bail.connecteur_id))
     pipeline.get_by_name("sortie").set_property("fd", bail.fd)
     if avec_performance:
