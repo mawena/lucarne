@@ -1,3 +1,10 @@
+lucarne (0.4.1) unstable; urgency=medium
+
+  * Pavé numérique, molette et touches de volume du clavier règlent le volume
+    de Lucarne et non plus celui de mpv (sans son).
+
+ -- mawena <gamligocharles@gmail.com>  Thu, 10 Dec 2026 12:01:51 +0100
+
 lucarne (0.4.0) unstable; urgency=medium
 
   * Rangée Volume (curseur 0 à 150 %, bouton couper) appliquée en direct au
