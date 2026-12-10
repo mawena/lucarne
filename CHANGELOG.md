@@ -3,6 +3,13 @@
 Toutes les modifications notables de Lucarne sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
 
+## [0.9.1] - 2026-12-10
+
+### Corrigé
+- Écran dédié : il ne retombait plus sur la fenêtre mpv quand une ancienne disposition sauvegardée comptait
+  deux écrans principaux (« Config contains multiple primary logical monitors »). Un seul principal est
+  désormais gardé, et une sauvegarde refusée par GNOME est oubliée au lieu de faire échouer le lancement.
+
 ## [0.9.0] - 2026-12-10
 
 ### Ajouté
