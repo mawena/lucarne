@@ -1,3 +1,10 @@
+lucarne (0.8.1) unstable; urgency=medium
+
+  * Écran dédié : image convertie en BGRx et amorce de kmssink (l'écran
+    restait noir) ; retour au bureau fiable à l'arrêt.
+
+ -- mawena <gamligocharles@gmail.com>  Thu, 10 Dec 2026 18:50:32 +0100
+
 lucarne (0.8.0) unstable; urgency=medium
 
   * Écran dédié lucarne --ecran-dedie : bail DRM auprès de GNOME, image

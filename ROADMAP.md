@@ -15,9 +15,9 @@ possible, et envoie son son vers la sortie audio choisie (casque Bluetooth, haut
 - [x] 0.6.0 : barre de titre sur la fenêtre de l'image hors plein écran
 - [x] 0.7.0 : retard minimal (rendu et présentation rapides, profil Performance, mode console DRM/VRR)
 - [x] 0.8.0 : écran dédié (bail DRM auprès de GNOME, image par KMS sur l'écran choisi)
+- [x] 0.8.1 : écran dédié réparé (image visible, retour au bureau), essayé avec la MS2130 et la PS5
 
 ## Plus tard
 
-- [x] Essai de l'écran dédié avec la vraie MS2130 (1080p60 sur le Dell, 10/12/2026)
 - [ ] Mesurer le retard de l'écran dédié (mire filmée)
 - [ ] Refaire l'essai d'enregistrement YUYV 1080p60 avec la vraie MS2130 (charge du relais Python)
