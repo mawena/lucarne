@@ -3,6 +3,14 @@
 Toutes les modifications notables de Lucarne sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
 
+## [0.8.1] - 2026-12-10
+
+### Corrigé
+- Écran dédié : l'écran restait noir. L'image est convertie en BGRx (le plan loué refuse le YUYV) et un premier
+  affichage bref amorce l'écran (le tout premier `kmssink` sur un écran loué ne pose aucune image).
+- Écran dédié : à l'arrêt, le Dell pouvait rester noir et hors du bureau ; Lucarne attend désormais que GNOME
+  ait repris l'écran avant de rétablir la disposition.
+
 ## [0.8.0] - 2026-12-10
 
 ### Ajouté

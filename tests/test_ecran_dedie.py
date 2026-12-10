@@ -58,6 +58,42 @@ class TestConfig(unittest.TestCase):
         self.assertTrue(e[1].actif and e[1].integre)
 
 
+class TestRetour(unittest.TestCase):
+    """Après le bail, GNOME met un instant à reprendre l'écran : retablir doit l'attendre."""
+    resume = [[0, 0, 1.0, 0, False, ["HDMI-1"]], [0, 1080, 1.0, 0, True, ["eDP-1"]]]
+
+    def ecran(self, c, a_louer=False):
+        return ((c, "", "", ""), [], {"is-for-lease": a_louer})
+
+    def test_manquants(self):
+        self.assertEqual(ed._manquants(self.resume, [self.ecran("eDP-1")]), {"HDMI-1"})
+        self.assertEqual(ed._manquants(self.resume, [self.ecran("eDP-1"), self.ecran("HDMI-1", True)]), {"HDMI-1"})
+        self.assertEqual(ed._manquants(self.resume, [self.ecran("eDP-1"), self.ecran("HDMI-1")]), set())
+
+    def test_attente(self):
+        etats = [[self.ecran("eDP-1")], [self.ecran("eDP-1"), self.ecran("HDMI-1", True)],
+                 [self.ecran("eDP-1"), self.ecran("HDMI-1")]]
+        appels = []
+        def faux_etat():
+            appels.append(1)
+            return len(appels), etats[min(len(appels), 3) - 1], [], {}
+        ancien, ed.etat = ed.etat, faux_etat
+        try:
+            serie, ecrans = ed.attendre_retour(self.resume, delai=2, pause=0)
+        finally:
+            ed.etat = ancien
+        self.assertEqual(serie, 3)
+        self.assertEqual(len(ecrans), 2)
+
+    def test_delai_depasse(self):
+        ancien, ed.etat = ed.etat, lambda: (7, [self.ecran("eDP-1")], [], {})
+        try:
+            serie, _e = ed.attendre_retour(self.resume, delai=0, pause=0)
+        finally:
+            ed.etat = ancien
+        self.assertEqual(serie, 7)
+
+
 class TestDemande(unittest.TestCase):
     ecrans = [ed.Ecran("eDP-1", "Intégré", True, True), ed.Ecran("HDMI-1", "Dell", True, False)]
 
@@ -93,6 +129,8 @@ class TestPipeline(unittest.TestCase):
         self.assertIn("format=YUY2,width=1920,height=1080,framerate=60/1", p)
         self.assertIn("connector-id=42", p)
         self.assertNotIn("jpegdec", p)
+        # Le plan loué n'affiche que du RGB : conversion obligatoire avant kmssink.
+        self.assertIn("videoconvert n-threads=0 ! video/x-raw,format=BGRx ! kmssink", p)
 
     def test_mjpeg(self):
         p = ed.description_pipeline("/dev/video2", Mode("mjpeg", 1280, 720, Fraction(30)), 1)
@@ -102,3 +140,38 @@ class TestPipeline(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAmorce:
+    def test_description(self):
+        d = ed.description_amorce(516)
+        assert "pattern=black" in d and "format=BGRx" in d and "connector-id=516" in d
+
+    def test_amorcer_ouvre_puis_ferme(self, monkeypatch):
+        etats = []
+
+        class Sortie:
+            def set_property(self, nom, valeur):
+                etats.append((nom, valeur))
+
+        class Pipeline:
+            def get_by_name(self, nom):
+                return Sortie()
+
+            def set_state(self, etat):
+                etats.append(etat)
+
+        class FauxGst:
+            class State:
+                PLAYING, NULL = "lecture", "arret"
+
+            @staticmethod
+            def parse_launch(description):
+                return Pipeline()
+
+        class Bail:
+            connecteur_id, fd = 516, 42
+
+        monkeypatch.setattr(ed.time, "sleep", lambda s: None)
+        ed.amorcer(FauxGst, Bail())
+        assert etats == [("fd", 42), "lecture", "arret"]
