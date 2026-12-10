@@ -33,6 +33,7 @@ class Reglages:
     enregistrement_direct: bool = False     # vrai : compressé en direct ; faux : brut, puis compressé
     dossier_images: str = ""        # dossier des captures ; vide = <Images>/Lucarne
     dossier_videos: str = ""        # dossier des vidéos ; vide = <Vidéos>/Lucarne
+    ecran_dedie: str = ""           # connecteur du dernier écran choisi pour l'image sur un écran dédié
 
     @classmethod
     def charger(cls, chemin=None):

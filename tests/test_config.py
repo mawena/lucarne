@@ -24,6 +24,11 @@ class ReglagesFichier(unittest.TestCase):
         r.enregistrer(self.chemin)
         self.assertEqual(Reglages.charger(self.chemin), r)
 
+    def test_ecran_dedie(self):
+        self.assertEqual(Reglages.charger(self.chemin).ecran_dedie, "")
+        Reglages(ecran_dedie="HDMI-1").enregistrer(self.chemin)
+        self.assertEqual(Reglages.charger(self.chemin).ecran_dedie, "HDMI-1")
+
     def test_fichier_abime_ou_champ_inconnu(self):
         os.makedirs(os.path.dirname(self.chemin))
         with open(self.chemin, "w") as f:

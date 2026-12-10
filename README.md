@@ -100,6 +100,10 @@ Ce qu'on peut faire en plus :
   compositeur, avec la fréquence variable si l'écran la gère et sans attendre la synchronisation verticale.
   Ctrl+Alt+F3, se connecter, lancer `lucarne --console` (`q` pour quitter), puis Ctrl+Alt+F2 (ou F1) pour revenir au
   bureau. GNOME Wayland ne permet pas le déchirement d'image : seul ce mode gagne ce dernier rafraîchissement.
+- **Écran dédié** (`lucarne --ecran-dedie`, ou menu > « Sur un écran dédié… ») : avec deux écrans, Lucarne en
+  réserve un auprès de GNOME (bail DRM) et y affiche la carte directement, sans compositeur, pendant que le bureau
+  continue sur l'autre. En terminal, Lucarne demande quel écran utiliser (ou `--ecran HDMI-1`, voir `--lister`) ;
+  Ctrl+C rend l'écran au bureau. Après un arrêt brutal : `lucarne --ecran-dedie --retablir`.
 
 ## Installation
 
