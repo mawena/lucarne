@@ -18,5 +18,6 @@ possible, et envoie son son vers la sortie audio choisie (casque Bluetooth, haut
 
 ## Plus tard
 
-- [ ] Essai de l'écran dédié avec la vraie MS2130 et mesure du retard (mire)
+- [x] Essai de l'écran dédié avec la vraie MS2130 (1080p60 sur le Dell, 10/12/2026)
+- [ ] Mesurer le retard de l'écran dédié (mire filmée)
 - [ ] Refaire l'essai d'enregistrement YUYV 1080p60 avec la vraie MS2130 (charge du relais Python)
