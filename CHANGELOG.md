@@ -3,6 +3,16 @@
 Toutes les modifications notables de Lucarne sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
 
+## [0.4.0] - 2026-12-10
+
+### Ajouté
+- Rangée **Volume** dans la section Son : un curseur de 0 à 150 % et un bouton pour couper le son. Le réglage
+  s'applique en direct au seul flux de Lucarne (le flux de lecture de `pw-loopback`, réglé par `pactl`), sans
+  relancer la capture ni toucher au volume de la sortie. Il est gardé d'un lancement à l'autre et suit les
+  changements de sortie ou de tampon.
+- Touches dans la fenêtre de l'image : `M` coupe ou remet le son, `9` et `0` (ou `/` et `*` du pavé numérique)
+  baissent et montent le volume de 5 % ; le nouveau volume s'affiche un instant sur l'image.
+
 ## [0.3.1] - 2026-11-25
 
 ### Corrigé
@@ -64,6 +74,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [S
 - Réglages gardés dans `~/.config/lucarne/reglages.json`.
 - Paquet `.deb` (lanceur de bureau, icônes, metainfo).
 
+[0.4.0]: https://github.com/mawena/lucarne/releases/tag/v0.4.0
 [0.3.1]: https://github.com/mawena/lucarne/releases/tag/v0.3.1
 [0.3.0]: https://github.com/mawena/lucarne/releases/tag/v0.3.0
 [0.2.0]: https://github.com/mawena/lucarne/releases/tag/v0.2.0

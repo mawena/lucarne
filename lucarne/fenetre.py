@@ -24,8 +24,10 @@ from .lecture import Lecture
 from .mesure import Resultat, choisir, mesurer_mode, modes_a_tester
 from .modes import mode_depuis_cle, mode_par_defaut
 from .retard import ResultatRetard
+from .volume import PAS_VOLUME, VOLUME_MAX, VOLUME_MIN, borner, texte_volume
 
 DELAI_RAFRAICHIR_MS = 300
+DELAI_SAUVEGARDE_MS = 600      # réglages écrits une fois le curseur du volume relâché
 RETARD_BLUETOOTH = "Sortie Bluetooth : le son arrive environ 200 ms après l'image."
 ECRAN_CARTE = re.compile(r"2109|MS21|MACROSILICON|capture", re.IGNORECASE)   # écran « carte de capture » probable
 
@@ -73,6 +75,7 @@ class Fenetre(Adw.ApplicationWindow):
         self._mode_lecture = None
         self.ecrans = []
         self.lecture = Lecture(self._lecture_finie, self._son_perdu, self._touche)
+        self.lecture.regler_volume(self.reglages.volume, self.reglages.son_coupe)
 
         self._construire()
         self._surveiller_cartes()
@@ -158,7 +161,8 @@ class Fenetre(Adw.ApplicationWindow):
         image.add(self.ligne_plein)
         page.add(image)
 
-        son = Adw.PreferencesGroup(title="Son")
+        son = Adw.PreferencesGroup(title="Son", description="Dans l'image : M coupe ou remet le son, 9 et 0 baissent "
+                                                                "et montent le volume.")
         self.ligne_source = Adw.ComboRow(title="Son de la carte", model=Gtk.StringList(), use_subtitle=True)
         self.ligne_source.connect("notify::selected", self._son_choisi)
         son.add(self.ligne_source)
@@ -166,6 +170,7 @@ class Fenetre(Adw.ApplicationWindow):
         self.ligne_sortie = Adw.ComboRow(title="Sortie", model=Gtk.StringList(), use_subtitle=True)
         self.ligne_sortie.connect("notify::selected", self._sortie_choisie)
         son.add(self.ligne_sortie)
+        son.add(self._ligne_volume())
 
         self.ligne_tampon = Adw.SpinRow.new_with_range(TAMPON_SON_MIN, TAMPON_SON_MAX, 5)
         self.ligne_tampon.set_title("Tampon du son (ms)")
@@ -203,6 +208,54 @@ class Fenetre(Adw.ApplicationWindow):
         prises.add(self.ligne_dossier_videos)
         page.add(prises)
         return page
+
+    def _ligne_volume(self):
+        """Volume du son de Lucarne (pas celui de la sortie) et bouton pour le couper ; en direct, sans relancer."""
+        self.ligne_volume = Adw.ActionRow(title="Volume")
+        self.curseur_volume = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, VOLUME_MIN, VOLUME_MAX, PAS_VOLUME)
+        self.curseur_volume.set_hexpand(True)
+        self.curseur_volume.set_valign(Gtk.Align.CENTER)
+        self.curseur_volume.set_size_request(180, -1)
+        self.curseur_volume.add_mark(100, Gtk.PositionType.BOTTOM, None)
+        self.curseur_volume.set_value(borner(self.reglages.volume))
+        self.curseur_volume.update_property([Gtk.AccessibleProperty.LABEL], ["Volume"])
+        self.curseur_volume.connect("value-changed", self._volume_choisi)
+        self.bouton_muet = Gtk.ToggleButton(valign=Gtk.Align.CENTER, active=self.reglages.son_coupe)
+        self.bouton_muet.add_css_class("flat")
+        self.bouton_muet.connect("toggled", self._muet_choisi)
+        self.ligne_volume.add_suffix(self.curseur_volume)
+        self.ligne_volume.add_suffix(self.bouton_muet)
+        self._sauvegarde_id = 0
+        self._afficher_volume()
+        return self.ligne_volume
+
+    def _afficher_volume(self):
+        muet = self.reglages.son_coupe
+        self.ligne_volume.set_subtitle("Coupé" if muet else f"{borner(self.reglages.volume)} %")
+        self.bouton_muet.set_icon_name("audio-volume-muted-symbolic" if muet else "audio-volume-high-symbolic")
+        self.bouton_muet.set_tooltip_text("Remettre le son (M dans l'image)" if muet else
+                                          "Couper le son (M dans l'image)")
+        self.curseur_volume.set_sensitive(not muet)
+
+    def _volume_choisi(self, *_):
+        self.reglages.volume = borner(self.curseur_volume.get_value())
+        self._volume_change()
+
+    def _muet_choisi(self, *_):
+        self.reglages.son_coupe = self.bouton_muet.get_active()
+        self._volume_change()
+
+    def _volume_change(self):
+        self.lecture.regler_volume(self.reglages.volume, self.reglages.son_coupe)
+        self._afficher_volume()
+        if self._sauvegarde_id:
+            GLib.source_remove(self._sauvegarde_id)
+
+        def sauver():
+            self._sauvegarde_id = 0
+            self._enregistrer()
+            return GLib.SOURCE_REMOVE
+        self._sauvegarde_id = GLib.timeout_add(DELAI_SAUVEGARDE_MS, sauver)
 
     def _dossier_images(self):
         return dossier_images(self.reglages.dossier_images)
@@ -562,6 +615,15 @@ class Fenetre(Adw.ApplicationWindow):
             self._capturer()
         elif action == "enregistrement":
             self._enregistrer_ou_arreter()
+        elif action in ("volume+", "volume-", "muet"):
+            if action == "muet":
+                self.bouton_muet.set_active(not self.bouton_muet.get_active())
+            else:
+                if self.reglages.son_coupe:
+                    self.bouton_muet.set_active(False)          # monter ou baisser remet le son
+                pas = PAS_VOLUME if action == "volume+" else -PAS_VOLUME
+                self.curseur_volume.set_value(borner(self.reglages.volume + pas))
+            self.lecture.afficher(texte_volume(self.reglages.volume, self.reglages.son_coupe))
 
     def _capturer(self, *_):
         if not self.lecture.en_cours:
@@ -749,6 +811,9 @@ class Fenetre(Adw.ApplicationWindow):
         if self._test is not None:
             self._test[1].set()
         self.lecture.arreter()
+        if self._sauvegarde_id:
+            GLib.source_remove(self._sauvegarde_id)
+            self._sauvegarde_id = 0
         self.moniteur.stop()
         if self._abonnement is not None:
             self._abonnement.force_exit()

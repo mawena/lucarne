@@ -30,6 +30,9 @@ Lucarne règle tout ça en un bouton : **Regarder**.
   d'avance côté carte graphique, décodage MJPEG logiciel sur un fil). Chaque image s'affiche dès qu'elle est décodée.
 - **Son** : `pw-loopback` envoie directement le son de la carte vers la sortie choisie, par PipeWire, avec un tampon
   réglable (30 ms par défaut). L'image et le son ne s'attendent pas.
+- **Volume** : un curseur (0 à 150 %) et un bouton pour couper le son, appliqués en direct au seul flux de Lucarne
+  (`pactl set-sink-input-volume` / `-mute` sur le flux de `pw-loopback`), sans toucher au volume de la sortie ni
+  relancer la capture. Gardés d'un lancement à l'autre.
 - **Son de la carte trouvé tout seul** : la source audio branchée sur le même appareil USB que l'image est choisie
   d'office.
 - **Test de vitesse** : pour chaque mode de la carte (format, résolution, cadence la plus haute), Lucarne ouvre la
@@ -120,7 +123,8 @@ l'enregistrement), `ffmpeg` (compression). La file Gagarine est utilisée si ell
 3. Choisis la **Sortie** du son (la sortie du système par défaut), puis **Regarder**.
 
 Dans la fenêtre de l'image : `f` ou double-clic pour le plein écran, `s` pour capturer l'image, `r` pour démarrer ou
-arrêter l'enregistrement, `q` pour fermer (le son s'arrête avec l'image). La sortie du son et son tampon se changent
+arrêter l'enregistrement, `m` pour couper ou remettre le son, `9` et `0` (ou `/` et `*` du pavé numérique) pour baisser et monter le volume
+de 5 %, `q` pour fermer (le son s'arrête avec l'image). La sortie du son et son tampon se changent
 pendant la lecture ; seul le son redémarre.
 
 ### Capturer une image
@@ -196,7 +200,8 @@ lucarne/mesure.py           test de vitesse d'un mode et choix du plus rapide
 lucarne/commandes.py        commandes mpv et pw-loopback
 lucarne/lecture.py          processus de lecture suivis par GLib
 lucarne/prise_mpv.py        prise de commande de mpv (--input-ipc-server) : capture, copie du flux, messages
-lucarne/input.conf          touches S et R dans la fenêtre de mpv
+lucarne/input.conf          touches S, R, M, 9 et 0 dans la fenêtre de mpv
+lucarne/volume.py           volume et coupure du son en direct (pactl sur le flux de pw-loopback)
 lucarne/enregistrement.py   enregistrement brut ou direct (mpv + son FLAC, relais vers ffmpeg), calage du son, bruts en attente, lancement de la compression
 lucarne/compression.py      lucarne --compresser : ffmpeg par la file Gagarine, MP4, notification
 lucarne/retard.py           calcul du retard réel : fronts de la mire, appariement, médiane

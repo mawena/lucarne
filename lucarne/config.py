@@ -8,6 +8,7 @@ import json
 import os
 
 from .commandes import TAMPON_SON_MS
+from .volume import VOLUME_DEFAUT
 
 
 def chemin_reglages():
@@ -22,6 +23,8 @@ class Reglages:
     sortie: str = ""                # nœud de la sortie audio ; vide = sortie par défaut du système
     tampon_son_ms: int = TAMPON_SON_MS
     plein_ecran: bool = False
+    volume: int = VOLUME_DEFAUT     # volume du son de Lucarne, en % (0 à 150)
+    son_coupe: bool = False
     tests: dict = field(default_factory=dict)   # identifiant de carte -> liste de Resultat.vers_dict()
     retards: dict = field(default_factory=dict)  # identifiant de carte -> ResultatRetard.vers_dict() (dernière mesure)
     ecran_mire: str = ""            # connecteur de l'écran branché sur la carte pour la mesure du retard
