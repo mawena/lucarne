@@ -13,6 +13,7 @@ from gi.repository import Gio, GLib
 
 from .commandes import commande_mpv, commande_son
 from .prise_mpv import PriseMpv
+from .volume import VOLUME_DEFAUT, VolumeFlux
 
 DELAI_ARRET_S = 2       # après SIGTERM, temps laissé au processus avant SIGKILL
 _numeros = itertools.count(1)
@@ -68,6 +69,8 @@ class Lecture:
         self._mpv = None
         self.prise = None
         self._son = None
+        self._volume_flux = None
+        self.volume, self.muet = VOLUME_DEFAUT, False
         self._arret_demande = False
 
     @property
@@ -100,10 +103,22 @@ class Lecture:
         if len(arguments) >= 2 and arguments[0] == "lucarne" and self._sur_touche:
             self._sur_touche(arguments[1])
 
+    def regler_volume(self, volume, muet):
+        """Volume (en %) et coupure du son, appliqués en direct au renvoi du son (et au suivant)."""
+        self.volume, self.muet = volume, muet
+        if self._volume_flux is not None:
+            self._volume_flux.regler(volume, muet)
+
+    def _oublier_volume(self):
+        if self._volume_flux is not None:
+            self._volume_flux.fermer()
+            self._volume_flux = None
+
     def changer_son(self, source, sortie=None, tampon_ms=None):
         """(Re)lance le renvoi du son vers une autre sortie ; source None coupe le son."""
         ancien, self._son = self._son, None
         _arreter(ancien)
+        self._oublier_volume()
         if source is None or self._mpv is None:
             return
         argv = commande_son(source, sortie, *(() if tampon_ms is None else (tampon_ms,)))
@@ -113,11 +128,13 @@ class Lecture:
             self._sur_son_perdu(e.message)
             return
         self._son.communicate_utf8_async(None, None, self._son_termine, self._son)
+        self._volume_flux = VolumeFlux(self._son.get_identifier(), self.volume, self.muet)
 
     def arreter(self):
         self._arret_demande = True
         mpv, son = self._mpv, self._son
         self._mpv = self._son = self.prise = None
+        self._oublier_volume()
         _arreter(son)
         _arreter(mpv)
 
@@ -133,6 +150,7 @@ class Lecture:
             return                                  # ancienne lecture, déjà remplacée
         demande = self._arret_demande
         son, self._son, self._mpv, self.prise = self._son, None, None, None
+        self._oublier_volume()
         _arreter(son)
         code = processus.get_exit_status() if processus.get_if_exited() else 0
         # mpv sort avec 0 quand on le ferme (q, croix) ; 4 quand il est interrompu par un signal (notre arrêt)
@@ -147,4 +165,5 @@ class Lecture:
         if attendu is not self._son:
             return                                  # arrêt voulu (changement de sortie, fin de lecture)
         self._son = None
+        self._oublier_volume()
         self._sur_son_perdu(_derniere_ligne(erreurs) or "le renvoi du son s'est arrêté")
