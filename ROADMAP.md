@@ -10,14 +10,14 @@ envoie son son vers la sortie audio choisie (casque Bluetooth, haut-parleurs, do
 - [x] 0.3.0 : enregistrement compressé en direct, choix des dossiers des captures et des vidéos
 - [x] 0.3.1 : son en FLAC dans du Matroska, recalé sur ses heures à la compression
 
-## Phase 5 — 0.4.0 : volume et réglages du son (en cours)
+## Phase 5 — 0.4.0 : volume et réglages du son
 
 - [x] Volume et coupure du son en direct sur le flux de `pw-loopback` (`pactl`), mémorisés
 - [x] Rangée « Volume » (curseur 0 à 150 %, bouton couper) dans la section Son
 - [x] Touches M, 9 et 0 dans la fenêtre de l'image, volume affiché sur l'image
 - [x] Tests unitaires, rendu de la fenêtre sous Xvfb, README, CHANGELOG, page de manuel
 - [x] Release 0.4.0 : tag, release GitHub, dépôt APT
-- [ ] Installation sur lp-work
+- [x] Installation sur lp-work
 
 ## Plus tard
 
