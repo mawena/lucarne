@@ -12,6 +12,7 @@ possible, et envoie son son vers la sortie audio choisie (casque Bluetooth, haut
 - [x] 0.4.0 : volume et coupure du son en direct, mémorisés (curseur, bouton, touches M, 9, 0)
 - [x] 0.4.1 : pavé numérique, molette et touches multimédia règlent le volume de Lucarne
 - [x] 0.5.0 : carte MS2130 en USB 3, choix automatique du meilleur mode, image YUYV compressée en direct
+- [x] 0.6.0 : barre de titre sur la fenêtre de l'image hors plein écran
 
 ## Plus tard
 
