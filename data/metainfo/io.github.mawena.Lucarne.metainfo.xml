@@ -31,6 +31,11 @@
     <category>Video</category>
   </categories>
   <releases>
+    <release version="0.4.0" date="2026-12-10">
+      <description>
+        <p>Volume et coupure du son en direct, mémorisés ; touches M, 9 et 0 dans l'image.</p>
+      </description>
+    </release>
     <release version="0.3.1" date="2026-11-25">
       <description>
         <p>Le son reste calé sur l'image pendant les longs enregistrements.</p>
