@@ -1,7 +1,7 @@
 # Feuille de route de Lucarne
 
-Lucarne affiche l'image d'une carte de capture HDMI-USB (MS2109 et semblables) avec le moins de retard possible, et
-envoie son son vers la sortie audio choisie (casque Bluetooth, haut-parleurs, dock…).
+Lucarne affiche l'image d'une carte de capture HDMI-USB (MS2109, MS2130 et semblables) avec le moins de retard
+possible, et envoie son son vers la sortie audio choisie (casque Bluetooth, haut-parleurs, dock…).
 
 ## Versions publiées
 
@@ -11,7 +11,8 @@ envoie son son vers la sortie audio choisie (casque Bluetooth, haut-parleurs, do
 - [x] 0.3.1 : son en FLAC dans du Matroska, recalé sur ses heures à la compression
 - [x] 0.4.0 : volume et coupure du son en direct, mémorisés (curseur, bouton, touches M, 9, 0)
 - [x] 0.4.1 : pavé numérique, molette et touches multimédia règlent le volume de Lucarne
+- [x] 0.5.0 : carte MS2130 en USB 3, choix automatique du meilleur mode, image YUYV compressée en direct
 
 ## Plus tard
 
-Rien de prévu.
+- [ ] Refaire l'essai d'enregistrement YUYV 1080p60 avec la vraie MS2130 (charge du relais Python)

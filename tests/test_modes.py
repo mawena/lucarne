@@ -1,3 +1,4 @@
+import os
 import unittest
 from fractions import Fraction
 
@@ -11,6 +12,14 @@ CAPS_MS2109 = (
     "video/x-raw, format=(string)YUY2, width=(int)640, height=(int)480, framerate=(fraction){ 60/1, 30/1 }; "
     "video/x-raw, format=(string)YUY2, width=(int)1280, height=(int)720, framerate=(fraction)10/1"
 )
+
+# Caps réelles d'une MS2130 (UltraSemi 345f:2131, USB 3) sous Ubuntu 26.04, relevées sur lp-work : ligne 1 vue par
+# PipeWire (chaque mode YUY2 annoncé deux fois, en DMABuf puis en mémoire), ligne 2 par v4l2src (tailles regroupées
+# en listes, « width=(int){ 720, 640 } »). 11 résolutions en MJPEG et en YUY2, toutes à 60 i/s.
+with open(os.path.join(os.path.dirname(__file__), "caps_ms2130.txt")) as f:
+    CAPS_MS2130_PIPEWIRE, CAPS_MS2130_V4L2 = f.read().splitlines()[:2]
+TAILLES_MS2130 = [(1920, 1080), (1600, 1200), (1360, 768), (1280, 1024), (1280, 960), (1280, 720), (1024, 768),
+                  (800, 600), (720, 576), (720, 480), (640, 480)]
 
 
 class ParserCaps(unittest.TestCase):
@@ -44,6 +53,27 @@ class ParserCaps(unittest.TestCase):
         self.assertIsNone(mode_depuis_cle("absent", modes))
         self.assertEqual(mode_par_defaut(modes).cle, "mjpeg-1920x1080-60")
         self.assertIsNone(mode_par_defaut([]))
+
+
+class CapsMS2130(unittest.TestCase):
+    def attendus(self):
+        return {Mode(f, l, h, Fraction(60)) for f in ("mjpeg", "yuyv422") for l, h in TAILLES_MS2130}
+
+    def test_22_modes_sans_doublon_dmabuf(self):
+        modes = parser_caps(CAPS_MS2130_PIPEWIRE)
+        self.assertEqual(len(modes), 22)
+        self.assertEqual(set(modes), self.attendus())
+
+    def test_tailles_en_liste_de_v4l2src(self):
+        self.assertEqual(set(parser_caps(CAPS_MS2130_V4L2)), self.attendus())
+
+    def test_dmabuf_seul_ignore(self):
+        dmabuf = ("video/x-raw(memory:DMABuf), drm-format=(string)YUYV, format=(string)DMA_DRM, "
+                  "width=(int)1920, height=(int)1080, framerate=(fraction)60/1")
+        self.assertEqual(parser_caps(dmabuf), [])
+
+    def test_par_defaut_yuyv_1080p60(self):
+        self.assertEqual(mode_par_defaut(parser_caps(CAPS_MS2130_PIPEWIRE)).cle, "yuyv422-1920x1080-60")
 
 
 if __name__ == "__main__":

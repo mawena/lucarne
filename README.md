@@ -2,9 +2,9 @@
 
 **L'image d'une carte de capture, sans retard, avec son son.**
 
-Lucarne est une application Ubuntu (GTK 4) qui affiche l'image d'une carte de capture HDMI-USB (MS2109 et
-semblables) avec le moins de retard possible, et envoie son son vers la sortie audio de ton choix : casque Bluetooth,
-haut-parleurs du PC, dock. Elle s'installe par le dépôt APT signé de mawena, [apt.mawena.cloud](https://apt.mawena.cloud/).
+Lucarne est une application Ubuntu (GTK 4) qui affiche l'image d'une carte de capture HDMI-USB (MS2109 en USB 2,
+MS2130 en USB 3 et semblables) avec le moins de retard possible, et envoie son son vers la sortie audio de ton choix :
+casque Bluetooth, haut-parleurs du PC, dock. Elle s'installe par le dépôt APT signé de mawena, [apt.mawena.cloud](https://apt.mawena.cloud/).
 
 ```bash
 curl -fsSL https://apt.mawena.cloud/installer.sh | sudo sh -s -- lucarne
@@ -38,7 +38,10 @@ Lucarne règle tout ça en un bouton : **Regarder**.
 - **Test de vitesse** : pour chaque mode de la carte (format, résolution, cadence la plus haute), Lucarne ouvre la
   carte une seconde et demie et mesure la cadence réellement reçue (une carte annonce parfois 60 i/s et en livre 30),
   l'attente entre l'horodatage de l'image par le noyau et sa remise au programme, et le temps de décodage. Le mode
-  **Automatique** prend ensuite le plus rapide ; à 1 ms près, la plus grande résolution. Les résultats sont gardés.
+  **Automatique** garde ensuite les modes qui tiennent vraiment leur cadence et prend la plus grande résolution dont le
+  retard ne dépasse pas celui du plus rapide de plus d'une durée d'image (≈ 17 ms à 60 i/s) ; à résolution égale, le
+  non compressé (YUYV) passe avant le MJPEG. Exemples : YUYV 1080p60 sur une MS2130 (USB 3), MJPEG 1080p60 sur une
+  MS2109 (USB 2, dont le YUYV 1080p ne donne que 10 i/s). Les résultats sont gardés.
 - **Branchements suivis en direct** : brancher ou débrancher une carte, un casque Bluetooth ou un dock met les listes
   à jour sans relancer.
 - **Capture d'image** : la touche `s` (ou le bouton **Capturer**) demande à mpv, par sa prise de commande
@@ -62,9 +65,14 @@ Lucarne règle tout ça en un bouton : **Regarder**.
   réel. Le son reste en FLAC (Matroska) ; à l'arrêt, l'image est copiée telle quelle et le son passe en AAC, réunis en MP4 en
   quelques secondes (par la file Gagarine). Essai réel : 8 s de 1080p60 donnent 1,5 Mo, image et son de même durée.
 
-En mode brut, l'enregistrement est volumineux : environ 24 Go par heure en 720×480 et 70 Go par heure en 1080p. En
-mode direct, compter 2 à 4 Go par heure. Dans les deux cas, il refuse de démarrer sous 4 Go libres et s'arrête tout
-seul sous 2 Go libres.
+En mode brut, l'enregistrement est volumineux : environ 24 Go par heure en MJPEG 720×480 et 70 Go par heure en
+MJPEG 1080p. En mode direct, compter 2 à 4 Go par heure. Le débit est calculé selon le mode choisi : Lucarne refuse de
+démarrer s'il reste moins de 2 minutes d'enregistrement brut (4 Go au moins) et s'arrête toute seule sous 30 secondes
+(2 Go au moins).
+
+**Image non compressée (YUYV, cartes USB 3 comme la MS2130).** Le flux brut pèse environ 250 Mo/s en 1080p60
+(≈ 834 Go par heure) : il n'est jamais écrit tel quel. Quel que soit le réglage, un mode YUYV est toujours
+compressé en direct (H.264, 2 à 4 Go par heure).
 
 La latence affichée par le test est une estimation pour comparer les modes entre eux (un intervalle d'image, plus
 l'attente, plus le décodage). Le retard total de bout en bout ajoute l'encodage dans la carte et l'affichage
@@ -119,7 +127,7 @@ l'enregistrement), `ffmpeg` (compression). La file Gagarine est utilisée si ell
 
 1. Branche la carte de capture : elle apparaît dans **Carte**, avec son son dans **Son de la carte**.
 2. Une fois, clique **Tester** (la source HDMI doit être allumée et aucun autre programme ne doit utiliser la carte) :
-   le mode **Automatique** prend alors le plus rapide.
+   le mode **Automatique** prend alors la plus grande résolution sans retard notable.
 3. Choisis la **Sortie** du son (la sortie du système par défaut), puis **Regarder**.
 
 Dans la fenêtre de l'image : `f` ou double-clic pour le plein écran, `s` pour capturer l'image, `r` pour démarrer ou
@@ -137,7 +145,7 @@ Bouton **Capturer** ou touche `S` dans la fenêtre de l'image : un PNG est écri
 Dans la section **Capture et enregistrement**, la rangée **Manière d'enregistrer** propose :
 
 - **Brut, puis compressé** (par défaut, comportement de la 0.2.0) : le plus léger pour le processeur pendant le jeu,
-  mais 24 à 70 Go par heure en attendant la compression ;
+  mais 24 à 70 Go par heure en MJPEG en attendant la compression (un mode YUYV est toujours compressé en direct) ;
 - **Compressé en direct** : l'image est compressée en H.264 pendant l'enregistrement, 2 à 4 Go par heure, et la
   vidéo est prête quelques secondes après l'arrêt.
 
@@ -196,7 +204,7 @@ lucarne/application.py      application GTK, menu, À propos
 lucarne/fenetre.py          fenêtre : listes, bouton Regarder/Arrêter, test, suivi des branchements
 lucarne/appareils.py        cartes (moniteur GStreamer), sources et sorties audio (pactl), association par l'USB
 lucarne/modes.py            modes de la carte lus dans les caps GStreamer
-lucarne/mesure.py           test de vitesse d'un mode et choix du plus rapide
+lucarne/mesure.py           test de vitesse d'un mode et choix automatique
 lucarne/commandes.py        commandes mpv et pw-loopback
 lucarne/lecture.py          processus de lecture suivis par GLib
 lucarne/prise_mpv.py        prise de commande de mpv (--input-ipc-server) : capture, copie du flux, messages

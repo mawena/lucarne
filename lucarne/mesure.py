@@ -18,7 +18,7 @@ import time
 
 CHAUFFE_S = 0.5
 DUREE_S = 1.5
-TOLERANCE_MS = 1.0      # deux modes à moins d'1 ms l'un de l'autre : on prend la plus grande résolution
+CADENCE_MIN = 0.9       # un mode doit livrer au moins 90 % de sa cadence annoncée pour être retenu
 ATTENTE_MAX_MS = 500.0  # au-delà, l'horodatage n'est pas fiable : on l'ignore
 
 
@@ -51,14 +51,19 @@ class Resultat:
 
 
 def choisir(modes, resultats):
-    """Mode le plus rapide d'après les résultats ; entre modes à TOLERANCE_MS près, la plus grande résolution."""
+    """Mode retenu d'après les mesures.
+
+    Parmi les modes qui tiennent leur cadence, la plus grande résolution dont le retard ne dépasse pas celui du plus
+    rapide de plus d'une durée d'image ; à résolution égale, le non compressé (rien à décoder, image sans perte).
+    """
     par_cle = {r.cle: r for r in resultats if r.valide}
-    candidats = [m for m in modes if m.cle in par_cle]
+    candidats = [m for m in modes if m.cle in par_cle and par_cle[m.cle].ips_reel >= CADENCE_MIN * float(m.ips)]
     if not candidats:
         return None
-    meilleure = min(par_cle[m.cle].latence_ms for m in candidats)
-    proches = [m for m in candidats if par_cle[m.cle].latence_ms <= meilleure + TOLERANCE_MS]
-    return max(proches, key=lambda m: (m.pixels, m.compresse, -par_cle[m.cle].latence_ms))
+    rapide = min(candidats, key=lambda m: par_cle[m.cle].latence_ms)
+    seuil = par_cle[rapide.cle].latence_ms + 1000 / float(rapide.ips)
+    proches = [m for m in candidats if par_cle[m.cle].latence_ms <= seuil]
+    return max(proches, key=lambda m: (m.pixels, not m.compresse, -par_cle[m.cle].latence_ms))
 
 
 def caps_gst(mode):

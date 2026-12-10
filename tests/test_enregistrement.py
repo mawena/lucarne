@@ -1,10 +1,13 @@
 import os
 import tempfile
 import unittest
+from fractions import Fraction
 from datetime import datetime
 
-from lucarne.enregistrement import (Brut, commande_lancement, commandes_compression, dans_la_file, en_attente,
-                                    RECALAGE_SON, entree_son, nom_libre, texte_duree, texte_taille, trouver_rendu)
+from lucarne.enregistrement import (GIO, RECALAGE_SON, Brut, commande_lancement, commandes_compression, dans_la_file,
+                                    debit_mode, en_attente, entree_son, marge_arret, nom_libre, place_min_depart,
+                                    texte_debit_heure, texte_duree, texte_taille, trouver_rendu)
+from lucarne.modes import Mode
 
 INSTANT = datetime(2026, 11, 25, 8, 19, 0)
 NOM = "Lucarne 2026-11-25 08-19-00"
@@ -43,6 +46,29 @@ class Textes(unittest.TestCase):
         self.assertEqual(texte_duree(65), "01:05")
         self.assertEqual(texte_duree(3725.9), "1:02:05")
         self.assertEqual(texte_duree(0), "00:00")
+
+
+class Debit(unittest.TestCase):
+    def mode(self, fmt, largeur, hauteur):
+        return Mode(fmt, largeur, hauteur, Fraction(60))
+
+    def test_yuyv_exact(self):
+        self.assertEqual(debit_mode(self.mode("yuyv422", 1920, 1080)), 1920 * 1080 * 2 * 60)
+
+    def test_mjpeg_estime(self):
+        self.assertEqual(texte_debit_heure(debit_mode(self.mode("mjpeg", 1920, 1080))), "70 Go/h")
+        self.assertEqual(texte_debit_heure(debit_mode(self.mode("mjpeg", 720, 480))), "24 Go/h")
+
+    def test_texte_yuyv(self):
+        self.assertEqual(texte_debit_heure(debit_mode(self.mode("yuyv422", 1920, 1080))), "834 Go/h")
+        self.assertEqual(texte_debit_heure(2 * GIO), "7,0 To/h")
+
+    def test_place_suit_le_debit(self):
+        mjpeg, yuyv = debit_mode(self.mode("mjpeg", 1920, 1080)), debit_mode(self.mode("yuyv422", 1920, 1080))
+        self.assertEqual(place_min_depart(mjpeg), 4 * GIO)
+        self.assertEqual(marge_arret(mjpeg), 2 * GIO)
+        self.assertGreater(place_min_depart(yuyv), 25 * GIO)
+        self.assertGreater(marge_arret(yuyv), 6 * GIO)
 
 
 class BrutDisque(unittest.TestCase):

@@ -8,7 +8,8 @@ Pendant l'enregistrement, rien ne doit retarder l'image :
   pipeline GStreamer (pulsesrc), à côté du renvoi vers le
   casque.
 
-Ces fichiers bruts sont gros (≈ 24 Go/h en 720×480, ≈ 70 Go/h en 1080p). Ils vont dans <Vidéos>/Lucarne/brut avec
+Ces fichiers bruts sont gros (MJPEG : ≈ 24 Go/h en 720×480, ≈ 70 Go/h en 1080p ; le débit est calculé selon le
+mode par debit_mode). Ils vont dans <Vidéos>/Lucarne/brut avec
 une description JSON, puis sont compressés en H.264 + AAC dès la fin de l'enregistrement par ``lucarne --compresser``
 (module compression), lancé à part par systemd-run et passé par la file Gagarine en priorité « fond ».
 
@@ -16,6 +17,7 @@ Enregistrement compressé en direct (réglage) : mpv écrit le MJPEG dans une fi
 Lucarne la vide sans jamais faire attendre mpv (réserve en mémoire, classe Relais) et la passe à ffmpeg, qui compresse
 en H.264 au fil de l'eau (VA-API, sinon x264 ultrafast). Le son reste en FLAC ; à l'arrêt, la « compression » se
 réduit à réunir image et son dans le MP4 (image copiée telle quelle), en quelques secondes.
+L'image non compressée (YUYV, ≈ 250 Mo/s en 1080p60) passe toujours par ce mode : elle n'est jamais écrite brute.
 
 Calage du son : mpv remet l'horloge de la vidéo à zéro au début de l'enregistrement. Le son démarre donc d'abord et
 l'heure de son premier échantillon est gardée (horloge monotone, celle de GStreamer) ; le début de la vidéo est
@@ -25,6 +27,7 @@ la dérive des horloges ni des échantillons perdus ne décalent le son.
 """
 from dataclasses import dataclass, asdict
 from datetime import datetime
+import fcntl
 import glob
 import json
 import os
@@ -39,12 +42,21 @@ import time
 from gi.repository import GLib
 
 GIO = 1024 ** 3
-PLACE_MIN_DEPART = 4 * GIO      # en dessous, l'enregistrement ne démarre pas
-MARGE_ARRET = 2 * GIO           # en dessous, l'enregistrement en cours s'arrête
+PLACE_MIN_DEPART = 4 * GIO      # en dessous, l'enregistrement ne démarre jamais
+MARGE_ARRET = 2 * GIO           # en dessous, l'enregistrement en cours s'arrête toujours
+SECONDES_DEPART = 120           # place à avoir au départ : au moins 2 min d'image brute du mode
+SECONDES_ARRET = 30             # marge d'arrêt : au moins 30 s d'image brute du mode
+# MJPEG des cartes MacroSilicon/UltraSemi, mesuré : ≈ 24 Go/h en 720×480, ≈ 70 Go/h en 1080p (à 60 i/s)
+MJPEG_OCTETS_FIXES = 73_600     # octets par image, plus…
+MJPEG_OCTETS_PIXEL = 0.1323     # … octets par pixel
+OCTETS_PIXEL_BRUT = {"yuyv422": 2, "nv12": 1.5}
 PILOTES_VAAPI = {"i915", "xe", "amdgpu", "radeon"}
 DELAI_SON_MAX_S = 1.5           # sans premier échantillon de son après ce délai, la vidéo démarre quand même
 DELAI_REPONSE_MPV_S = 3
-RESERVE_MAX = 512 * 1024 ** 2   # MJPEG en attente de ffmpeg au-delà duquel l'enregistrement direct s'arrête
+RESERVE_MAX = 512 * 1024 ** 2   # image en attente de ffmpeg au-delà de laquelle l'enregistrement direct s'arrête…
+RESERVE_PLAFOND = 1024 ** 3     # … portée à 4 s de débit pour l'image brute (YUYV 1080p60 : 250 Mo/s), 1 Gio au plus
+SECONDES_RESERVE = 4
+TAILLE_TUBE = 1 << 20           # tubes agrandis à 1 Mio (64 Kio par défaut) : moins de lectures à 250 Mo/s
 DELAI_FIN_FFMPEG_S = 15         # après la fin de l'image, temps laissé à ffmpeg pour finir son fichier
 
 
@@ -87,6 +99,31 @@ def place_libre(dossier):
         dossier = os.path.dirname(dossier)
     etat = os.statvfs(dossier or "/")
     return etat.f_bavail * etat.f_frsize
+
+
+def debit_mode(mode):
+    """Octets par seconde de l'image telle que la carte l'envoie (exact en brut, estimé en MJPEG)."""
+    if mode.format in OCTETS_PIXEL_BRUT:
+        par_image = mode.pixels * OCTETS_PIXEL_BRUT[mode.format]
+    else:
+        par_image = MJPEG_OCTETS_FIXES + MJPEG_OCTETS_PIXEL * mode.pixels
+    return par_image * float(mode.ips)
+
+
+def place_min_depart(debit):
+    return max(PLACE_MIN_DEPART, debit * SECONDES_DEPART)
+
+
+def marge_arret(debit):
+    return max(MARGE_ARRET, debit * SECONDES_ARRET)
+
+
+def texte_debit_heure(debit):
+    """« 70 Go/h » ; au-delà de 1000 Go/h, en To/h."""
+    go = debit * 3600 / GIO
+    if go >= 1000:
+        return f"{go / 1024:.1f} To/h".replace(".", ",")
+    return f"{go:.0f} Go/h"
 
 
 def texte_taille(octets):
@@ -193,18 +230,33 @@ def commandes_compression(brut, rendu=None):
     return commandes
 
 
-def commande_direct(sortie, rendu=None):
-    """ffmpeg qui compresse en direct le MJPEG copié par mpv (lu sur son entrée standard) vers sortie (.mkv).
+def reserve_max(debit):
+    """Image en attente de ffmpeg tolérée : 512 Mio (minutes de MJPEG), ou 4 s de débit plafonnées à 1 Gio."""
+    return int(min(max(RESERVE_MAX, debit * SECONDES_RESERVE), RESERVE_PLAFOND))
+
+
+def agrandir_tube(fd):
+    try:
+        fcntl.fcntl(fd, fcntl.F_SETPIPE_SZ, TAILLE_TUBE)
+    except (OSError, AttributeError):
+        pass                                        # limite du système plus basse : on garde la taille par défaut
+
+
+def commande_direct(sortie, rendu=None, format_video="mjpeg"):
+    """ffmpeg qui compresse en direct l'image copiée par mpv (lue sur son entrée standard) vers sortie (.mkv).
 
     Il tourne pendant l'enregistrement, donc hors de la file Gagarine : la puce graphique fait le travail (VA-API) ;
-    sans elle, x264 au plus rapide.
+    sans elle, x264 au plus rapide. L'image YUYV est envoyée telle quelle à la puce, qui la convertit en NV12 (trois
+    fois moins de processeur qu'une conversion par ffmpeg, essai à 1080p60 sur lp-work).
     """
     argv = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
     if rendu:
         argv += ["-vaapi_device", rendu]
     argv += ["-f", "matroska", "-i", "pipe:0", "-map", "0:v:0"]
     if rendu:
-        argv += ["-vf", "format=nv12,hwupload", "-c:v", "h264_vaapi", "-qp", "23"]
+        filtre = ("format=yuyv422,hwupload,scale_vaapi=format=nv12" if format_video == "yuyv422"
+                  else "format=nv12,hwupload")
+        argv += ["-vf", filtre, "-c:v", "h264_vaapi", "-qp", "23"]
     else:
         argv += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-pix_fmt", "yuv420p"]
     return argv + ["-f", "matroska", sortie]
@@ -257,15 +309,16 @@ def relancer_en_attente(dossiers):
 # --- Enregistrement direct : relais entre mpv et ffmpeg -----------------------------------------------------------
 
 class Relais:
-    """Vide la file nommée où mpv écrit le MJPEG et passe les données à ffmpeg, dans deux fils.
+    """Vide la file nommée où mpv écrit l'image et passe les données à ffmpeg, dans deux fils.
 
-    mpv n'attend jamais : ce qui n'est pas encore passé à ffmpeg reste en mémoire. Au-delà de RESERVE_MAX (ffmpeg
+    mpv n'attend jamais : ce qui n'est pas encore passé à ffmpeg reste en mémoire. Au-delà de la réserve (ffmpeg
     trop lent) ou si ffmpeg s'arrête, la suite est jetée et sur_probleme(texte) est appelé : l'enregistrement doit
     s'arrêter. sur_fin(erreur) est appelé quand ffmpeg a fini son fichier. Rappels dans le fil GLib.
     """
 
-    def __init__(self, fifo, argv, sur_probleme, sur_fin):
+    def __init__(self, fifo, argv, sur_probleme, sur_fin, reserve=RESERVE_MAX):
         self.fifo = fifo
+        self._reserve_max = reserve
         self._sur_probleme, self._sur_fin = sur_probleme, sur_fin
         self._file = queue.Queue()
         self._reserve = 0
@@ -274,6 +327,7 @@ class Relais:
         self.fini = False
         self._ffmpeg = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                         stderr=subprocess.PIPE)
+        agrandir_tube(self._ffmpeg.stdin.fileno())
         threading.Thread(target=self._lire, daemon=True).start()
         threading.Thread(target=self._ecrire, daemon=True).start()
 
@@ -284,6 +338,7 @@ class Relais:
 
     def _lire(self):
         fd = os.open(self.fifo, os.O_RDONLY)        # attend que mpv ouvre la file (ou debloquer())
+        agrandir_tube(fd)
         try:
             while True:
                 morceau = os.read(fd, 1 << 20)
@@ -293,7 +348,7 @@ class Relais:
                     continue                        # on vide quand même : mpv ne doit pas attendre
                 with self._verrou:
                     self._reserve += len(morceau)
-                    trop = self._reserve > RESERVE_MAX
+                    trop = self._reserve > self._reserve_max
                 if trop:
                     self._signaler("la compression ne suit pas")
                     continue
@@ -361,13 +416,15 @@ class Enregistreur:
     seulement si la compression n'a pas pu être lancée.
     """
 
-    def __init__(self, lecture, intervalle_image_s, sur_fin, direct=False):
+    def __init__(self, lecture, mode, sur_fin, direct=False):
         self.lecture = lecture
+        self.mode = mode
+        self.debit = debit_mode(mode)
         self.direct = direct
         self._relais = None
         self._puis = None
         self._fin_video_faite = False
-        self._intervalle = intervalle_image_s
+        self._intervalle = 1 / float(mode.ips)
         self._sur_fin = sur_fin
         self.brut = None
         self.debut = None               # heure monotone du début, pour la durée affichée
@@ -386,8 +443,9 @@ class Enregistreur:
         dossier_brut = os.path.join(dossier, "brut")
         os.makedirs(dossier_brut, exist_ok=True)
         libre = place_libre(dossier_brut)
-        if libre < PLACE_MIN_DEPART:
-            raise OSError(f"il ne reste que {texte_taille(libre)} sur le disque")
+        if libre < place_min_depart(self.debit):
+            raise OSError(f"il ne reste que {texte_taille(libre)} sur le disque (il en faut "
+                          f"{texte_taille(place_min_depart(self.debit))} pour {self.mode.libelle})")
         nom = nom_libre(dossier, datetime.now(), [".mp4"], [(dossier_brut, ".mkv"), (dossier_brut, ".json")])
         self.brut = Brut(nom, dossier, os.path.join(dossier_brut, nom + ".mkv"),
                          os.path.join(dossier_brut, nom + ".mka") if source else "")
@@ -398,8 +456,8 @@ class Enregistreur:
                 os.unlink(fifo)
             os.mkfifo(fifo, 0o600)
             try:
-                self._relais = Relais(fifo, commande_direct(self.brut.video, trouver_rendu()), self._probleme,
-                                      self._relais_fini)
+                argv = commande_direct(self.brut.video, trouver_rendu(), self.mode.format)
+                self._relais = Relais(fifo, argv, self._probleme, self._relais_fini, reserve_max(self.debit))
             except OSError:
                 os.unlink(fifo)
                 raise
