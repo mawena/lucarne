@@ -7,6 +7,7 @@ retard (une image arrive toutes les 1/ips secondes).
 """
 from dataclasses import dataclass
 from fractions import Fraction
+import itertools
 import re
 
 # Nom GStreamer -> nom attendu par le démultiplexeur v4l2 de FFmpeg (option input_format de mpv)
@@ -50,7 +51,10 @@ def mode_depuis_cle(cle, modes):
     return next((m for m in modes if m.cle == cle), None)
 
 
-_CHAMP_ENTIER = r"{nom}=\(int\)(\d+)"
+def _entiers(nom, structure):
+    """Valeurs d'un champ entier : une valeur ou une liste { a, b } (v4l2src regroupe ainsi les tailles voisines)."""
+    m = re.search(nom + r"=\(int\)(\{[^}]*\}|\d+)", structure)
+    return [int(n) for n in re.findall(r"\d+", m.group(1))] if m else []
 _FRACTION = re.compile(r"(\d+)/(\d+)")
 
 
@@ -78,22 +82,21 @@ def parser_caps(texte):
     for structure in texte.split(";"):
         structure = structure.strip()
         fmt = _format(structure)
-        largeur = re.search(_CHAMP_ENTIER.format(nom="width"), structure)
-        hauteur = re.search(_CHAMP_ENTIER.format(nom="height"), structure)
+        largeurs, hauteurs = _entiers("width", structure), _entiers("height", structure)
         cadences = _cadences(structure)
-        if not (fmt and largeur and hauteur and cadences):
+        if not (fmt and largeurs and hauteurs and cadences):
             continue
-        cle = (fmt, int(largeur.group(1)), int(hauteur.group(1)))
         ips = max(cadences)
-        if ips > meilleurs.get(cle, Fraction(0)):
-            meilleurs[cle] = ips
+        for cle in itertools.product((fmt,), largeurs, hauteurs):
+            if ips > meilleurs.get(cle, Fraction(0)):
+                meilleurs[cle] = ips
     modes = [Mode(f, l, h, ips) for (f, l, h), ips in meilleurs.items()]
     # MJPEG d'abord, puis cadence décroissante, puis résolution décroissante
     return sorted(modes, key=lambda m: (not m.compresse, -m.ips, -m.pixels))
 
 
 def mode_par_defaut(modes):
-    """Sans test : la cadence la plus haute, puis la plus grande résolution à cette cadence (MJPEG de préférence)."""
+    """Sans test : la cadence la plus haute, puis la plus grande résolution, non compressée de préférence."""
     if not modes:
         return None
-    return min(modes, key=lambda m: (-m.ips, not m.compresse, -m.pixels))
+    return min(modes, key=lambda m: (-m.ips, -m.pixels, m.compresse))

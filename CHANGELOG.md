@@ -3,6 +3,23 @@
 Toutes les modifications notables de Lucarne sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
 
+## [0.5.0] - 2026-12-10
+
+### Ajouté
+- Prise en charge de la carte MS2130 (USB 3) : ses 22 modes à 60 i/s, en MJPEG et en YUYV non compressé. Les caps
+  de `v4l2src` qui regroupent les tailles en listes (`width={ a, b }`) sont lues, les doublons DMABuf ignorés.
+- Enregistrement de l'image non compressée (YUYV) : toujours compressée en direct en H.264, jamais écrite brute
+  (≈ 834 Go par heure en 1080p60).
+
+### Modifié
+- Choix automatique du mode après le test : la plus grande résolution qui tient sa cadence et dont le retard ne
+  dépasse pas celui du mode le plus rapide de plus d'une image ; à résolution égale, YUYV passe avant MJPEG.
+  Résultat : YUYV 1080p60 sur la MS2130, MJPEG 1080p60 sur la MS2109.
+- Compression en direct : l'image YUYV est convertie en NV12 par la puce graphique (VA-API), trois fois moins de
+  processeur ; réserve en mémoire de 4 s de débit (1 Gio au plus) pour l'image brute ; tubes agrandis à 1 Mio.
+- Sans test, le mode par défaut est la cadence la plus haute puis la plus grande résolution.
+- Débit, textes en Go par heure et garde-fous de place libre (départ et arrêt) calculés selon le mode choisi.
+
 ## [0.4.1] - 2026-12-10
 
 ### Corrigé
@@ -81,6 +98,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [S
 - Réglages gardés dans `~/.config/lucarne/reglages.json`.
 - Paquet `.deb` (lanceur de bureau, icônes, metainfo).
 
+[0.5.0]: https://github.com/mawena/lucarne/releases/tag/v0.5.0
 [0.4.1]: https://github.com/mawena/lucarne/releases/tag/v0.4.1
 [0.4.0]: https://github.com/mawena/lucarne/releases/tag/v0.4.0
 [0.3.1]: https://github.com/mawena/lucarne/releases/tag/v0.3.1

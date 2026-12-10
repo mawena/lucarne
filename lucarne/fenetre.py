@@ -18,8 +18,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gst, Gtk  # noqa: E402
 from . import appareils  # noqa: E402
 from .commandes import TAMPON_SON_MIN, TAMPON_SON_MAX
 from .config import Reglages, identifiant_carte
-from .enregistrement import (MARGE_ARRET, Enregistreur, dossier_images, dossier_videos, nom_libre, place_libre,
-                             relancer_en_attente, texte_duree, texte_taille)
+from .enregistrement import (Enregistreur, debit_mode, dossier_images, dossier_videos, marge_arret, nom_libre,
+                             place_libre, relancer_en_attente, texte_debit_heure, texte_duree, texte_taille)
 from .lecture import Lecture
 from .mesure import Resultat, choisir, mesurer_mode, modes_a_tester
 from .modes import mode_depuis_cle, mode_par_defaut
@@ -29,7 +29,8 @@ from .volume import PAS_VOLUME, VOLUME_MAX, VOLUME_MIN, borner, texte_volume
 DELAI_RAFRAICHIR_MS = 300
 DELAI_SAUVEGARDE_MS = 600      # réglages écrits une fois le curseur du volume relâché
 RETARD_BLUETOOTH = "Sortie Bluetooth : le son arrive environ 200 ms après l'image."
-ECRAN_CARTE = re.compile(r"2109|MS21|MACROSILICON|capture", re.IGNORECASE)   # écran « carte de capture » probable
+# écran « carte de capture » probable
+ECRAN_CARTE = re.compile(r"2109|2130|MS21|MACROSILICON|ULTRASEMI|capture", re.IGNORECASE)
 
 
 def _court(chemin):
@@ -129,8 +130,9 @@ class Fenetre(Adw.ApplicationWindow):
         self.ligne_mode.connect("notify::selected", self._mode_choisi)
         image.add(self.ligne_mode)
 
-        self.ligne_test = Adw.ActionRow(title="Test de vitesse",
-                                        subtitle="Mesure chaque mode de la carte et choisit le plus rapide")
+        self.ligne_test = Adw.ActionRow(
+            title="Test de vitesse",
+            subtitle="Mesure chaque mode de la carte et choisit la meilleure image sans retard en plus")
         self.attente_test = Gtk.Spinner(visible=False)
         self.ligne_test.add_suffix(self.attente_test)
         self.bouton_test = Gtk.Button(label="Tester", valign=Gtk.Align.CENTER)
@@ -266,11 +268,21 @@ class Fenetre(Adw.ApplicationWindow):
     def _texte_capture(self):
         return f"PNG dans {_court(self._dossier_images())}"
 
+    def _direct(self, mode):
+        """Compression en direct : selon le réglage, et toujours en image brute (YUYV : ≈ 830 Go/h en 1080p)."""
+        return self.reglages.enregistrement_direct or (mode is not None and not mode.compresse)
+
     def _texte_enr_repos(self):
+        mode = self._mode_lecture if self.lecture.en_cours and self._mode_lecture else self.mode()
+        dossier = _court(self._dossier_videos())
+        if mode is not None and not mode.compresse:
+            return (f"Image brute ({texte_debit_heure(debit_mode(mode))} en {mode.largeur} × {mode.hauteur}) : "
+                    f"toujours compressée en direct (≈ 2 à 4 Go/h), MP4 dans {dossier}")
         if self.reglages.enregistrement_direct:
-            return f"Compressé en direct (≈ 2 à 4 Go/h), MP4 dans {_court(self._dossier_videos())}"
-        return (f"Brut pendant l'enregistrement (≈ 24 Go/h en 720 × 480, 70 Go/h en 1080p), puis compressé en MP4 "
-                f"dans {_court(self._dossier_videos())} par la file Gagarine")
+            return f"Compressé en direct (≈ 2 à 4 Go/h), MP4 dans {dossier}"
+        debit = (f"≈ {texte_debit_heure(debit_mode(mode))} en {mode.largeur} × {mode.hauteur}" if mode
+                 else "≈ 24 Go/h en 720 × 480, 70 Go/h en 1080p")
+        return f"Brut pendant l'enregistrement ({debit}), puis compressé en MP4 dans {dossier} par la file Gagarine"
 
     def _ligne_dossier(self, titre, champ, par_defaut):
         """Rangée d'un dossier : chemin en sous-titre, « Changer… » et retour au dossier par défaut."""
@@ -442,7 +454,7 @@ class Fenetre(Adw.ApplicationWindow):
         par_cle = {r.cle: r for r in resultats}
         auto = choisir(carte.modes, resultats)
         if auto:
-            premier = f"Automatique, le plus rapide : {auto.libelle} — {_texte_latence(par_cle.get(auto.cle))}"
+            premier = f"Automatique : {auto.libelle} — {_texte_latence(par_cle.get(auto.cle))}"
         else:
             defaut = mode_par_defaut(carte.modes)
             premier = f"Automatique : {defaut.libelle} — non testé"
@@ -506,6 +518,8 @@ class Fenetre(Adw.ApplicationWindow):
         carte, i = self.carte(), self.ligne_mode.get_selected()
         self.reglages.mode = carte.modes[i - 1].cle if carte and 1 <= i <= len(carte.modes) else ""
         self._enregistrer()
+        if not (self.enregistreur and self.enregistreur.en_cours):
+            self.ligne_enr.set_subtitle(self._texte_enr_repos())
 
     def _plein_ecran_choisi(self, *_):
         self.reglages.plein_ecran = self.ligne_plein.get_active()
@@ -654,8 +668,8 @@ class Fenetre(Adw.ApplicationWindow):
         if not self.lecture.en_cours or self._mode_lecture is None:
             return
         source = self.source()
-        self.enregistreur = Enregistreur(self.lecture, 1 / float(self._mode_lecture.ips), self._enregistrement_fini,
-                                         direct=self.reglages.enregistrement_direct)
+        self.enregistreur = Enregistreur(self.lecture, self._mode_lecture, self._enregistrement_fini,
+                                         direct=self._direct(self._mode_lecture))
         try:
             self.enregistreur.demarrer(source.nom if source else None, self._dossier_videos())
         except OSError as e:
@@ -674,7 +688,7 @@ class Fenetre(Adw.ApplicationWindow):
         libre = place_libre(os.path.dirname(enr.brut.video))
         self.ligne_enr.set_subtitle(f"● {texte_duree(time.monotonic() - enr.debut)} · {texte_taille(enr.taille())}"
                                     f" · reste {texte_taille(libre)} sur le disque")
-        if libre < MARGE_ARRET:
+        if libre < marge_arret(enr.debit):
             self.annoncer("Disque presque plein : enregistrement arrêté")
             enr.arreter(puis=self._mettre_a_jour_boutons)
             return GLib.SOURCE_REMOVE
@@ -791,7 +805,7 @@ class Fenetre(Adw.ApplicationWindow):
             self.ligne_test.set_subtitle("Aucun mode n'a donné d'image : la source HDMI est-elle allumée ?")
         else:
             resultat = next(r for r in resultats if r.cle == meilleur.cle)
-            self.ligne_test.set_subtitle(f"Le plus rapide : {meilleur.libelle} (≈ {resultat.latence_ms:.0f} ms)")
+            self.ligne_test.set_subtitle(f"Retenu : {meilleur.libelle} (≈ {resultat.latence_ms:.0f} ms)")
             self.reglages.tests[identifiant_carte(carte)] = [r.vers_dict() for r in resultats]
             self.reglages.mode = ""                     # le test fait repasser en automatique
             self._enregistrer()
