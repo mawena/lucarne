@@ -1,3 +1,12 @@
+lucarne (0.7.0) unstable; urgency=medium
+
+  * Retard minimal : rendu bilinéaire sans passes inutiles, présentation
+    mailbox sans synchronisation verticale, profil Performance pendant la
+    lecture, réglage de la barre de titre.
+  * Mode console lucarne --console (DRM/KMS, fréquence variable).
+
+ -- mawena <gamligocharles@gmail.com>  Thu, 10 Dec 2026 18:00:00 +0100
+
 lucarne (0.6.0) unstable; urgency=medium
 
   * Barre de titre sur la fenêtre de l'image hors plein écran (mpv par

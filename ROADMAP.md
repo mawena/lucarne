@@ -13,6 +13,7 @@ possible, et envoie son son vers la sortie audio choisie (casque Bluetooth, haut
 - [x] 0.4.1 : pavé numérique, molette et touches multimédia règlent le volume de Lucarne
 - [x] 0.5.0 : carte MS2130 en USB 3, choix automatique du meilleur mode, image YUYV compressée en direct
 - [x] 0.6.0 : barre de titre sur la fenêtre de l'image hors plein écran
+- [x] 0.7.0 : retard minimal (rendu et présentation rapides, profil Performance, mode console DRM/VRR)
 
 ## Plus tard
 

@@ -7,6 +7,16 @@ _ici = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, "/usr/share/lucarne" if _ici == "/usr/bin" else os.path.dirname(_ici))
 
 
+def _dependances_console():
+    """Le mode console n'a besoin que de PyGObject et GStreamer (pour trouver les cartes), sans GTK."""
+    try:
+        import gi
+        gi.require_version("Gst", "1.0")
+    except (ImportError, ValueError):
+        sys.exit("Lucarne : il manque PyGObject ou GStreamer.\n"
+                 "Installe-les : sudo apt install python3-gi gir1.2-gstreamer-1.0")
+
+
 def _dependances():
     """Vérifie PyGObject, GTK 4, libadwaita et GStreamer ; sinon dit clairement quoi installer."""
     try:
@@ -33,6 +43,10 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--compresser"]:
         from lucarne.compression import main as compresser
         sys.exit(compresser(sys.argv[2:]))
+    if sys.argv[1:2] == ["--console"]:
+        _dependances_console()
+        from lucarne.console import main as console
+        sys.exit(console(sys.argv[2:]))
     _dependances()
     from lucarne.application import main
     sys.exit(main())

@@ -80,3 +80,26 @@ class CommandeMpvPrise(unittest.TestCase):
     def test_sans_prise(self):
         argv = commande_mpv(CARTE, Mode("mjpeg", 1280, 720, Fraction(60)))
         self.assertFalse(any(a.startswith(("--input-ipc-server", "--input-conf")) for a in argv))
+
+
+class LatenceMinimale(unittest.TestCase):
+    MODE = Mode("yuyv422", 1920, 1080, Fraction(60))
+    BUREAU = {"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"}
+
+    def test_rendu_et_presentation_rapides(self):
+        argv = commande_mpv(CARTE, self.MODE, environ={})
+        for option in ("--vulkan-swap-mode=mailbox", "--opengl-swapinterval=0", "--wayland-content-type=game",
+                       "--scale=bilinear", "--dither=no", "--deband=no"):
+            self.assertIn(option, argv)
+
+    def test_sans_barre_de_titre_wayland_direct(self):
+        argv = commande_mpv(CARTE, self.MODE, environ=self.BUREAU, barre_titre=False)
+        self.assertNotIn("--gpu-context=x11egl", argv)
+        self.assertIn("--gpu-context=x11egl", commande_mpv(CARTE, self.MODE, environ=self.BUREAU))
+
+    def test_console(self):
+        argv = commande_mpv(CARTE, self.MODE, environ=self.BUREAU, console=True)
+        for option in ("--gpu-context=drm", "--drm-vrr-enabled=auto", "--vulkan-swap-mode=immediate"):
+            self.assertIn(option, argv)
+        self.assertNotIn("--vulkan-swap-mode=mailbox", argv)
+        self.assertNotIn("--gpu-context=x11egl", argv)

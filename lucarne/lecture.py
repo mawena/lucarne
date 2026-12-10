@@ -12,6 +12,7 @@ import signal
 from gi.repository import Gio, GLib
 
 from .commandes import commande_mpv, commande_son
+from .performance import ProfilPerformance
 from .prise_mpv import PriseMpv
 from .volume import VOLUME_DEFAUT, VolumeFlux
 
@@ -72,17 +73,24 @@ class Lecture:
         self._volume_flux = None
         self.volume, self.muet = VOLUME_DEFAUT, False
         self._arret_demande = False
+        self._performance = ProfilPerformance()
 
     @property
     def en_cours(self):
         return self._mpv is not None
 
-    def demarrer(self, carte, mode, source=None, sortie=None, tampon_ms=None, plein_ecran=False):
-        """Lance l'image et, s'il y a une source audio, le son. Lève GLib.Error si mpv ne peut pas démarrer."""
+    def demarrer(self, carte, mode, source=None, sortie=None, tampon_ms=None, plein_ecran=False, barre_titre=True,
+                 performance=True):
+        """Lance l'image et, s'il y a une source audio, le son. Lève GLib.Error si mpv ne peut pas démarrer.
+
+        performance : tenir le profil Performance du système pendant la lecture (voir performance).
+        """
         self._arret_demande = False
         chemin = chemin_prise()
         _supprimer(chemin)
-        self._mpv = _lancer(commande_mpv(carte, mode, plein_ecran, chemin))
+        self._mpv = _lancer(commande_mpv(carte, mode, plein_ecran, chemin, barre_titre=barre_titre))
+        if performance:
+            self._performance.tenir()
         self.prise = PriseMpv(chemin, self._message)
         self._mpv.communicate_utf8_async(None, None, self._mpv_termine, (self._mpv, self.prise))
         self.changer_son(source, sortie, tampon_ms)
@@ -135,6 +143,7 @@ class Lecture:
         mpv, son = self._mpv, self._son
         self._mpv = self._son = self.prise = None
         self._oublier_volume()
+        self._performance.relacher()
         _arreter(son)
         _arreter(mpv)
 
@@ -151,6 +160,7 @@ class Lecture:
         demande = self._arret_demande
         son, self._son, self._mpv, self.prise = self._son, None, None, None
         self._oublier_volume()
+        self._performance.relacher()
         _arreter(son)
         code = processus.get_exit_status() if processus.get_if_exited() else 0
         # mpv sort avec 0 quand on le ferme (q, croix) ; 4 quand il est interrompu par un signal (notre arrêt)

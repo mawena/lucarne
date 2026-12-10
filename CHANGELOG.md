@@ -3,6 +3,19 @@
 Toutes les modifications notables de Lucarne sont consignées ici.
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions : [SemVer](https://semver.org/lang/fr/).
 
+## [0.7.0] - 2026-12-10
+
+### Ajouté
+- Mode console `lucarne --console` : hors du bureau (Ctrl+Alt+F3), mpv affiche directement par DRM/KMS, sans
+  compositeur, avec la fréquence variable (VRR) si l'écran la gère et sans synchronisation verticale.
+- Profil Performance du système tenu pendant la lecture (power-profiles-daemon), retiré à l'arrêt ; réglage
+  « Mode performance pendant la lecture ».
+- Réglage « Barre de titre en fenêtre » : désactivé, l'image reste en Wayland direct, sans XWayland.
+
+### Modifié
+- Rendu de mpv réduit au plus rapide (bilinéaire, sans tramage, débandage ni calcul HDR) ; présentation en
+  `mailbox`, sans synchronisation verticale côté mpv, contenu signalé comme un jeu au compositeur.
+
 ## [0.6.0] - 2026-12-10
 
 ### Ajouté

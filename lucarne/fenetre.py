@@ -21,8 +21,8 @@ from .config import Reglages, identifiant_carte
 from .enregistrement import (Enregistreur, debit_mode, dossier_images, dossier_videos, marge_arret, nom_libre,
                              place_libre, relancer_en_attente, texte_debit_heure, texte_duree, texte_taille)
 from .lecture import Lecture
-from .mesure import Resultat, choisir, mesurer_mode, modes_a_tester
-from .modes import mode_depuis_cle, mode_par_defaut
+from .mesure import choisir, mesurer_mode, modes_a_tester
+from .modes import mode_automatique, mode_depuis_cle, mode_par_defaut, resultats_gardes
 from .retard import ResultatRetard
 from .volume import PAS_VOLUME, VOLUME_MAX, VOLUME_MIN, borner, texte_volume
 
@@ -161,6 +161,19 @@ class Fenetre(Adw.ApplicationWindow):
                                          active=self.reglages.plein_ecran)
         self.ligne_plein.connect("notify::active", self._plein_ecran_choisi)
         image.add(self.ligne_plein)
+
+        self.ligne_barre = Adw.SwitchRow(title="Barre de titre en fenêtre",
+                                         subtitle="Désactivée : l'image va plus directement à l'écran, sans barre",
+                                         active=self.reglages.barre_titre)
+        self.ligne_barre.connect("notify::active", self._choix_bascule, "barre_titre")
+        image.add(self.ligne_barre)
+
+        self.ligne_perf = Adw.SwitchRow(title="Mode performance pendant la lecture",
+                                        subtitle="Processeur et carte graphique à pleine vitesse : moins de retard, "
+                                                 "plus de consommation",
+                                        active=self.reglages.performance)
+        self.ligne_perf.connect("notify::active", self._choix_bascule, "performance")
+        image.add(self.ligne_perf)
         page.add(image)
 
         son = Adw.PreferencesGroup(title="Son", description="Dans l'image : M coupe ou remet le son, 9 et 0 baissent "
@@ -409,9 +422,7 @@ class Fenetre(Adw.ApplicationWindow):
         precedente = self.carte()
         self.cartes = appareils.lister_cartes(self.moniteur)
         voulue = precedente.nom if precedente else self.reglages.carte
-        # La carte qui a un son sur le même appareil USB passe devant (une webcam n'en a généralement pas)
-        sources = self.sources or appareils.lister_sources()
-        self.cartes.sort(key=lambda c: (appareils.associer_son(c, sources) is None, c.chemin))
+        self.cartes = appareils.trier_cartes(self.cartes, self.sources or appareils.lister_sources())
         index = next((i for i, c in enumerate(self.cartes) if c.nom == voulue), 0)
         self._maj = True
         self._remplir(self.ligne_carte, [c.nom for c in self.cartes], index)
@@ -480,7 +491,7 @@ class Fenetre(Adw.ApplicationWindow):
         i = self.ligne_mode.get_selected()
         if 1 <= i <= len(carte.modes):
             return carte.modes[i - 1]
-        return choisir(carte.modes, self.resultats(carte)) or mode_par_defaut(carte.modes)
+        return mode_automatique(carte.modes, self.resultats(carte))
 
     def source(self):
         i = self.ligne_source.get_selected()
@@ -492,7 +503,7 @@ class Fenetre(Adw.ApplicationWindow):
         return self.sorties[i - 1] if 1 <= i <= len(self.sorties) else None
 
     def resultats(self, carte):
-        return [Resultat.depuis_dict(d) for d in self.reglages.tests.get(identifiant_carte(carte), [])]
+        return resultats_gardes(self.reglages.tests, identifiant_carte(carte))
 
     # --- Réactions aux choix ------------------------------------------------------------------------------------
 
@@ -520,6 +531,11 @@ class Fenetre(Adw.ApplicationWindow):
         self._enregistrer()
         if not (self.enregistreur and self.enregistreur.en_cours):
             self.ligne_enr.set_subtitle(self._texte_enr_repos())
+
+    def _choix_bascule(self, ligne, _pspec, cle):
+        """Réglage pris en compte à la prochaine lecture."""
+        setattr(self.reglages, cle, ligne.get_active())
+        self._enregistrer()
 
     def _plein_ecran_choisi(self, *_):
         self.reglages.plein_ecran = self.ligne_plein.get_active()
@@ -582,7 +598,8 @@ class Fenetre(Adw.ApplicationWindow):
         source, sortie = self.source(), self.sortie()
         try:
             self.lecture.demarrer(carte, mode, source.nom if source else None, sortie.nom if sortie else None,
-                                  self.reglages.tampon_son_ms, self.reglages.plein_ecran)
+                                  self.reglages.tampon_son_ms, self.reglages.plein_ecran,
+                                  self.reglages.barre_titre, self.reglages.performance)
         except GLib.Error as e:
             self.annoncer(f"mpv n'a pas pu démarrer : {e.message}")
         self._mode_lecture = mode
