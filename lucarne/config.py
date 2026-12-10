@@ -23,6 +23,8 @@ class Reglages:
     sortie: str = ""                # nœud de la sortie audio ; vide = sortie par défaut du système
     tampon_son_ms: int = TAMPON_SON_MS
     plein_ecran: bool = False
+    barre_titre: bool = True        # en fenêtre : barre de titre de GNOME (par XWayland) ; faux = Wayland direct
+    performance: bool = True        # profil Performance pendant la lecture (moins de retard, plus de consommation)
     volume: int = VOLUME_DEFAUT     # volume du son de Lucarne, en % (0 à 150)
     son_coupe: bool = False
     tests: dict = field(default_factory=dict)   # identifiant de carte -> liste de Resultat.vers_dict()

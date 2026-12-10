@@ -1,4 +1,4 @@
-.TH LUCARNE 1 "novembre 2026" "lucarne 0.3.1" "Commandes utilisateur"
+.TH LUCARNE 1 "décembre 2026" "lucarne 0.7.0" "Commandes utilisateur"
 .SH NOM
 lucarne \- l'image d'une carte de capture avec le moins de retard possible, et son son
 .SH SYNOPSIS
@@ -7,6 +7,15 @@ lucarne \- l'image d'une carte de capture avec le moins de retard possible, et s
 .br
 .B lucarne \-\-compresser
 .I description.json
+.br
+.B lucarne \-\-console
+.RB [ \-\-carte
+.IR nom ]
+.RB [ \-\-mode
+.IR clé ]
+.RB [ \-\-sans\-son ]
+.RB [ \-\-forcer ]
+.RB [ \-h | \-\-aide ]
 .SH DESCRIPTION
 .B lucarne
 ouvre une fenêtre GTK pour regarder une carte de capture HDMI\-USB (MS2109 et semblables).
@@ -56,6 +65,34 @@ Affiche la version et quitte.
 .BI \-\-compresser " description.json"
 Compresse un enregistrement brut décrit par ce fichier (lancé tout seul à l'arrêt de l'enregistrement ; à la main
 pour relancer une compression échouée).
+.TP
+.B \-\-console
+Mode console : regarde la carte depuis une console texte (Ctrl+Alt+F3, connecté), sans bureau ni compositeur.
+.BR mpv (1)
+affiche alors directement sur l'écran par DRM/KMS (rafraîchissement variable si l'écran le gère), avec le moins de
+retard possible ; le son passe par
+.BR pw\-loopback (1).
+La carte, le mode (ou le mode automatique d'après le test), la sortie audio et le tampon du son sont ceux des
+réglages. Refuse de se lancer sous un bureau (WAYLAND_DISPLAY ou DISPLAY défini). Pour quitter : q dans l'image,
+ou Ctrl+C. Options du mode console :
+.RS
+.TP
+.BI \-\-carte " nom"
+Carte à utiliser (sinon celle des réglages, sinon la première trouvée).
+.TP
+.BI \-\-mode " clé"
+Mode à utiliser, par exemple
+.BR mjpeg\-1920x1080\-60 .
+.TP
+.B \-\-sans\-son
+L'image seule, sans pw\-loopback.
+.TP
+.B \-\-forcer
+Lance même sous un bureau.
+.TP
+.BR \-h ", " \-\-aide
+Affiche l'aide du mode console.
+.RE
 .SH FICHIERS
 .TP
 .I ~/.config/lucarne/reglages.json

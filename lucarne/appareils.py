@@ -154,3 +154,9 @@ def associer_son(carte, sources):
     if carte is None or not carte.usb:
         return None
     return next((s for s in sources if s.usb == carte.usb), None)
+
+
+def trier_cartes(cartes, sources):
+    """Cartes dans l'ordre de l'interface : celles qui ont un son sur le même appareil USB d'abord (une webcam n'en a
+    généralement pas), puis par chemin /dev/video."""
+    return sorted(cartes, key=lambda c: (associer_son(c, sources) is None, c.chemin))

@@ -31,6 +31,11 @@
     <category>Video</category>
   </categories>
   <releases>
+    <release version="0.7.0" date="2026-12-10">
+      <description>
+        <p>Retard minimal : rendu et présentation plus rapides, profil Performance pendant la lecture, mode console sans bureau (DRM, fréquence variable).</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-10">
       <description>
         <p>Barre de titre sur la fenêtre de l'image quand elle n'est pas en plein écran.</p>

@@ -78,6 +78,29 @@ La latence affichée par le test est une estimation pour comparer les modes entr
 l'attente, plus le décodage). Le retard total de bout en bout ajoute l'encodage dans la carte et l'affichage
 (compositeur, écran), à peu près les mêmes pour tous les modes.
 
+### Le moins de retard possible (0.7.0)
+
+Ce que Lucarne fait de lui-même :
+
+- **Rendu minimal** : mise à l'échelle bilinéaire, sans tramage, débandage ni calcul HDR (une image de jeu n'en
+  a pas besoin, et chaque passe coûte du temps à la carte graphique).
+- **Présentation sans attente** : file d'images de mpv réduite à une, échange en `mailbox` (la dernière image prête
+  remplace la précédente au lieu d'attendre son tour), sans synchronisation verticale côté mpv, contenu signalé au
+  compositeur comme un jeu.
+- **Profil Performance** pendant la lecture (power-profiles-daemon, réglage « Mode performance pendant la
+  lecture ») : processeur et carte graphique ne baissent plus leur fréquence entre deux images. Retiré à l'arrêt.
+- **Sans barre de titre** (réglage « Barre de titre en fenêtre » désactivé), ou en plein écran : mpv parle
+  directement à Wayland au lieu de passer par XWayland.
+
+Ce qu'on peut faire en plus :
+
+- **Fréquence variable (VRR)** sur un écran qui la gère : Paramètres > Écrans > « Fréquence de rafraîchissement
+  variable ». L'image s'affiche dès qu'elle est prête au lieu d'attendre le prochain rafraîchissement.
+- **Mode console** (`lucarne --console`), le plus rapide : sans bureau, mpv affiche directement par DRM/KMS, sans
+  compositeur, avec la fréquence variable si l'écran la gère et sans attendre la synchronisation verticale.
+  Ctrl+Alt+F3, se connecter, lancer `lucarne --console` (`q` pour quitter), puis Ctrl+Alt+F2 (ou F1) pour revenir au
+  bureau. GNOME Wayland ne permet pas le déchirement d'image : seul ce mode gagne ce dernier rafraîchissement.
+
 ## Installation
 
 Lucarne est publiée dans le dépôt APT signé unique de mawena, [apt.mawena.cloud](https://apt.mawena.cloud/).
@@ -184,7 +207,8 @@ kill %1
 ## Configuration
 
 Les réglages sont gardés dans `~/.config/lucarne/reglages.json` : dernière carte, mode choisi (vide = automatique),
-sortie du son (vide = sortie du système), tampon du son, plein écran au lancement, les résultats du test de chaque
+sortie du son (vide = sortie du système), tampon du son, plein écran au lancement, barre de titre en fenêtre
+(`barre_titre`), profil Performance pendant la lecture (`performance`), les résultats du test de chaque
 carte (par nom de carte, `tests`), les mesures du retard réel (`retards`) et l'écran de la mire (`ecran_mire`).
 Supprimer ce fichier remet tout à zéro.
 

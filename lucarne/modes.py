@@ -10,6 +10,8 @@ from fractions import Fraction
 import itertools
 import re
 
+from .mesure import Resultat, choisir
+
 # Nom GStreamer -> nom attendu par le démultiplexeur v4l2 de FFmpeg (option input_format de mpv)
 FORMATS_BRUTS = {"YUY2": "yuyv422", "NV12": "nv12"}
 NOMS_FORMATS = {"mjpeg": "MJPEG", "yuyv422": "YUYV (brut)", "nv12": "NV12 (brut)"}
@@ -100,3 +102,13 @@ def mode_par_defaut(modes):
     if not modes:
         return None
     return min(modes, key=lambda m: (-m.ips, -m.pixels, m.compresse))
+
+
+def resultats_gardes(tests, identifiant):
+    """Résultats du test d'une carte gardés dans les réglages (``Reglages.tests``), sous son identifiant."""
+    return [Resultat.depuis_dict(d) for d in tests.get(identifiant, [])]
+
+
+def mode_automatique(modes, resultats):
+    """Mode « Automatique » : celui retenu par le test, sinon le mode par défaut."""
+    return choisir(modes, resultats) or mode_par_defaut(modes)
