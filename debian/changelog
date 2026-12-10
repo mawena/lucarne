@@ -1,3 +1,11 @@
+lucarne (0.9.1) unstable; urgency=medium
+
+  * Écran dédié : un seul écran principal quand la disposition d'origine
+    est remise ; une ancienne sauvegarde refusée par GNOME est ignorée
+    au lieu de faire échouer le lancement.
+
+ -- mawena <gamligocharles@gmail.com>  Thu, 10 Dec 2026 19:23:10 +0100
+
 lucarne (0.9.0) unstable; urgency=medium
 
   * Affichage par-dessus l'image des images par seconde, des images

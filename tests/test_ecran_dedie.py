@@ -50,6 +50,22 @@ class TestConfig(unittest.TestCase):
         config = ed.config_depuis_resume(resume, self.modes)
         self.assertEqual(config[1], (0, 1080, 1.0, 0, True, [("eDP-1", "1920x1200@60", {})]))
 
+    def test_resume_deux_principaux(self):
+        resume = [[0, 0, 1.0, 0, True, ["HDMI-1"]], [0, 1080, 1.0, 0, True, ["eDP-1"]]]
+        config = ed.config_depuis_resume(resume, self.modes)
+        self.assertEqual([l[4] for l in config], [True, False])
+
+    def test_resume_ecran_disparu(self):
+        resume = [[0, 0, 1.0, 0, True, ["DP-9"]], [0, 1080, 1.0, 0, False, ["eDP-1"]]]
+        config = ed.config_depuis_resume(resume, self.modes)
+        self.assertEqual(config, [(0, 1080, 1.0, 0, True, [("eDP-1", "1920x1200@60", {})])])
+
+    def test_sans_deux_principaux(self):
+        logiques = [logique(0, 0, ["HDMI-1"], principal=True), logique(0, 1080, ["eDP-1"], principal=True),
+                    logique(1920, 0, ["DP-1"], principal=True)]
+        config = ed.config_sans(logiques, dict(self.modes, **{"DP-1": "1920x1080@60"}), "HDMI-1")
+        self.assertEqual([l[4] for l in config], [True, False])
+
     def test_ecrans(self):
         ecrans = [(("HDMI-1", "DEL", "DELL SE2222H", "X"), [], {"display-name": "Dell 22\""}),
                   (("eDP-1", "BOE", "", ""), [], {"is-builtin": True})]
