@@ -16,8 +16,10 @@ possible, et envoie son son vers la sortie audio choisie (casque Bluetooth, haut
 - [x] 0.7.0 : retard minimal (rendu et présentation rapides, profil Performance, mode console DRM/VRR)
 - [x] 0.8.0 : écran dédié (bail DRM auprès de GNOME, image par KMS sur l'écran choisi)
 - [x] 0.8.1 : écran dédié réparé (image visible, retour au bureau), essayé avec la MS2130 et la PS5
+- [x] 0.9.0 : informations sur l'image (images par seconde, perdues, retard mesuré), touche I et réglage
 
 ## Plus tard
 
+- [ ] Informations sur l'écran dédié (calque GStreamer)
 - [ ] Mesurer le retard de l'écran dédié (mire filmée)
 - [ ] Refaire l'essai d'enregistrement YUYV 1080p60 avec la vraie MS2130 (charge du relais Python)

@@ -80,15 +80,17 @@ class Lecture:
         return self._mpv is not None
 
     def demarrer(self, carte, mode, source=None, sortie=None, tampon_ms=None, plein_ecran=False, barre_titre=True,
-                 performance=True):
+                 performance=True, infos=False, retard_ms=None):
         """Lance l'image et, s'il y a une source audio, le son. Lève GLib.Error si mpv ne peut pas démarrer.
 
         performance : tenir le profil Performance du système pendant la lecture (voir performance).
+        infos, retard_ms : informations par-dessus l'image dès le lancement (voir commande_mpv).
         """
         self._arret_demande = False
         chemin = chemin_prise()
         _supprimer(chemin)
-        self._mpv = _lancer(commande_mpv(carte, mode, plein_ecran, chemin, barre_titre=barre_titre))
+        self._mpv = _lancer(commande_mpv(carte, mode, plein_ecran, chemin, barre_titre=barre_titre,
+                                              infos=infos, retard_ms=retard_ms))
         if performance:
             self._performance.tenir()
         self.prise = PriseMpv(chemin, self._message)
@@ -102,6 +104,10 @@ class Lecture:
                 rappel("aucune lecture en cours", None)
             return
         self.prise.commande(*arguments, rappel=rappel, asynchrone=asynchrone)
+
+    def montrer_infos(self, visible):
+        """Affiche ou cache les informations par-dessus l'image (script infos.lua)."""
+        self.commande("script-message-to", "lucarne_infos", "afficher", "oui" if visible else "non")
 
     def afficher(self, texte, duree_ms=1500):
         """Texte affiché un moment par-dessus l'image."""

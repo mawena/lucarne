@@ -20,7 +20,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gst, Gtk  # noqa: E402
 
 from . import appareils  # noqa: E402
 from .commandes import TAMPON_SON_MIN, TAMPON_SON_MAX
-from .config import Reglages, identifiant_carte
+from .config import Reglages, identifiant_carte, retard_mesure
 from .enregistrement import (Enregistreur, debit_mode, dossier_images, dossier_videos, marge_arret, nom_libre,
                              place_libre, relancer_en_attente, texte_debit_heure, texte_duree, texte_taille)
 from .lecture import Lecture
@@ -210,6 +210,13 @@ class Fenetre(Adw.ApplicationWindow):
                                          active=self.reglages.barre_titre)
         self.ligne_barre.connect("notify::active", self._choix_bascule, "barre_titre")
         image.add(self.ligne_barre)
+
+        self.ligne_infos = Adw.SwitchRow(title="Informations sur l'image",
+                                         subtitle="Images par seconde, images perdues, retard mesuré. "
+                                                  "I dans l'image pour les afficher ou les cacher",
+                                         active=self.reglages.infos)
+        self.ligne_infos.connect("notify::active", self._infos_choisies)
+        image.add(self.ligne_infos)
 
         self.ligne_perf = Adw.SwitchRow(title="Mode performance pendant la lecture",
                                         subtitle="Processeur et carte graphique à pleine vitesse : moins de retard, "
@@ -581,6 +588,15 @@ class Fenetre(Adw.ApplicationWindow):
         setattr(self.reglages, cle, ligne.get_active())
         self._enregistrer()
 
+    def _infos_choisies(self, *_):
+        """Pris en compte tout de suite si une lecture est en cours."""
+        if self.reglages.infos == self.ligne_infos.get_active():
+            return
+        self.reglages.infos = self.ligne_infos.get_active()
+        self._enregistrer()
+        if self.lecture.en_cours:
+            self.lecture.montrer_infos(self.reglages.infos)
+
     def _plein_ecran_choisi(self, *_):
         self.reglages.plein_ecran = self.ligne_plein.get_active()
         self._enregistrer()
@@ -643,7 +659,8 @@ class Fenetre(Adw.ApplicationWindow):
         try:
             self.lecture.demarrer(carte, mode, source.nom if source else None, sortie.nom if sortie else None,
                                   self.reglages.tampon_son_ms, self.reglages.plein_ecran,
-                                  self.reglages.barre_titre, self.reglages.performance)
+                                  self.reglages.barre_titre, self.reglages.performance,
+                                  self.reglages.infos, retard_mesure(self.reglages, carte, mode))
         except GLib.Error as e:
             self.annoncer(f"mpv n'a pas pu démarrer : {e.message}")
         self._mode_lecture = mode
@@ -696,6 +713,11 @@ class Fenetre(Adw.ApplicationWindow):
             self._capturer()
         elif action == "enregistrement":
             self._enregistrer_ou_arreter()
+        elif action in ("infos-oui", "infos-non"):
+            # touche I dans l'image : mpv a déjà affiché ou caché ; on garde le choix (sans renvoyer l'ordre)
+            self.reglages.infos = action == "infos-oui"
+            self.ligne_infos.set_active(self.reglages.infos)
+            self._enregistrer()
         elif action in ("volume+", "volume-", "muet"):
             if action == "muet":
                 self.bouton_muet.set_active(not self.bouton_muet.get_active())

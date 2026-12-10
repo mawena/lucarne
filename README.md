@@ -162,8 +162,16 @@ fermer) ; en plein écran, elle disparaît.
 
 Dans la fenêtre de l'image : `f` ou double-clic pour le plein écran, `s` pour capturer l'image, `r` pour démarrer ou
 arrêter l'enregistrement, `m` pour couper ou remettre le son, `9` et `0` (ou `ç` et `à`, `/` et `*` du pavé numérique,
-la molette, les touches de volume du clavier) pour baisser et monter le volume de 5 %, `q` pour fermer (le son s'arrête avec l'image). La sortie du son et son tampon se changent
+la molette, les touches de volume du clavier) pour baisser et monter le volume de 5 %, `i` pour afficher ou cacher les
+informations, `q` pour fermer (le son s'arrête avec l'image). La sortie du son et son tampon se changent
 pendant la lecture ; seul le son redémarre.
+
+### Informations sur l'image (0.9.0)
+
+Touche `I` dans l'image (fenêtre ou `lucarne --console`), ou réglage **Informations sur l'image** : en haut à gauche,
+le mode de la carte, les images par seconde reçues, le rafraîchissement de l'écran, les images perdues et le retard
+mesuré (s'il a été mesuré pour ce mode, voir plus bas). Le choix est gardé d'une lecture à l'autre. Pas encore
+sur l'écran dédié.
 
 ### Capturer une image
 
@@ -212,7 +220,7 @@ kill %1
 
 Les réglages sont gardés dans `~/.config/lucarne/reglages.json` : dernière carte, mode choisi (vide = automatique),
 sortie du son (vide = sortie du système), tampon du son, plein écran au lancement, barre de titre en fenêtre
-(`barre_titre`), profil Performance pendant la lecture (`performance`), les résultats du test de chaque
+(`barre_titre`), informations sur l'image (`infos`), profil Performance pendant la lecture (`performance`), les résultats du test de chaque
 carte (par nom de carte, `tests`), les mesures du retard réel (`retards`) et l'écran de la mire (`ecran_mire`).
 Supprimer ce fichier remet tout à zéro.
 

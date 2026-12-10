@@ -41,3 +41,22 @@ class ReglagesFichier(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RetardMesure(unittest.TestCase):
+    def test_retard_du_mode_choisi_seulement(self):
+        from fractions import Fraction
+        from lucarne.appareils import Carte
+        from lucarne.config import retard_mesure
+        from lucarne.modes import Mode
+        from lucarne.retard import ResultatRetard
+        carte = Carte("MACROSILICON 2109", "/dev/video0")
+        mode = Mode("mjpeg", 1280, 720, Fraction(60))
+        r = Reglages()
+        self.assertFalse(r.infos)
+        self.assertIsNone(retard_mesure(r, carte, mode))
+        res = ResultatRetard(mode.cle, 40.0, 30.0, 50.0, 5.0, 16.7, 20, True)
+        r.retards[carte.nom] = res.vers_dict()
+        self.assertAlmostEqual(retard_mesure(r, carte, mode), 61.7)
+        autre = Mode("mjpeg", 1920, 1080, Fraction(30))
+        self.assertIsNone(retard_mesure(r, carte, autre))
